@@ -19,7 +19,8 @@ export const siteFields = {
   rearDepth: { label: "老宅后段进深", value: 6200, min: 500, max: 12000 },
   houseHeight: { label: "老宅高度（估）", value: 6350, min: 2500, max: 12000 },
   rearGap: { label: "东邻后檐至自然坡脚留空", value: 1100, min: 300, max: 5000 },
-  rearRise: { label: "高处院坪高差", value: 7050, min: 2800, max: 14000 },
+  // 上排一楼须高于新宅屋脊：默认屋脊约 13060，高处院坪＝临路边台地＋本值。
+  rearRise: { label: "高处院坪高差", value: 15000, min: 2800, max: 22000 },
   rearRun: { label: "上排院坝进深调整", value: 4200, min: 1500, max: 10000 },
   rearWallHeight: { label: "坡顶挡墙高度", value: 1650, min: 300, max: 4500 },
   rearWallThickness: { label: "挡墙压顶宽", value: 180, min: 80, max: 500 },

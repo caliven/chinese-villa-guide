@@ -89,7 +89,7 @@ function writeVersion(dir: string, kind: VersionKind, filename: string, previous
 function readExistingVersion(filename: string) {
   try { return readFileSync(filename, "utf8"); }
   catch (error) {
-    if (isFileError(error, "ENOENT")) throw new VersionError(404, "户型版本已不存在，请刷新后重试。");
+    if (isFileError(error, "ENOENT")) throw new VersionError(404, "版本已不存在，请刷新后重试。");
     throw error;
   }
 }
@@ -132,8 +132,21 @@ async function receive(req: IncomingMessage, res: ServerResponse, root: string) 
     const dir = join(root, kind);
     const method = req.method!;
     if (method !== "POST") {
-      if (kind !== "户型" || !isVersionId(id) || id === "index") throw new Error("户型版本标识无效。");
-      if (id === formalVersionId) throw new VersionError(403, "正式户型可通过保存或复制另建版本。");
+      if (!isVersionId(id) || id === "index") throw new Error(`${kind}版本标识无效。`);
+      if (id === formalVersionId) throw new VersionError(403, `正式${kind}不可删除，请另存版本。`);
+      if (kind === "尺寸") {
+        if (method !== "DELETE") throw new Error("尺寸版本仅支持删除已保存稿。");
+        const result = await withWriteLock(dir, () => {
+          const filename = join(dir, id + ".json");
+          const previous = readExistingVersion(filename);
+          const version = parseVersion(JSON.parse(previous) as unknown, "尺寸");
+          if (version.id !== id) throw new Error("尺寸版本标识与文件名不一致。");
+          writeVersion(dir, "尺寸", filename, previous);
+          return metadata(version);
+        });
+        reply(res, 200, result);
+        return;
+      }
       const result = await withWriteLock(dir, () => saveLayoutVersion(dir, id, method, input));
       reply(res, 200, result);
       return;

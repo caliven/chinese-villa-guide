@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Box3, Raycaster, Vector3 } from "three";
 import { defaultDimensions, newDraft, openingPoint, resolveVilla } from "../src/layout.ts";
-import { buildFloorModel, buildProjectionModel } from "../src/model.ts";
+import { buildFloorModel, buildProjectionModel, roofLayouts } from "../src/model.ts";
 import { buildSiteModel, buildSurroundings, courtyardPlanGeometry, homesteadOutline, plotEastDepthForFront, plotMetrics, proposedPlacement, roadsideLotElevation } from "../src/site-model.ts";
 import { eastCoordinate, toSite } from "../src/orientation.ts";
 import { surveyRuns } from "../src/site-settings.ts";
@@ -499,6 +499,19 @@ test("上排红顶房与院坪同一标高，铺装外缘顺固定坎顶贴齐",
     }
     assert.equal(courtyard.position.y + paved.getY(0), hall.position.y + 16);
   }
+});
+
+test("默认上排一楼地板高于新宅屋脊，梯坎与后山随高处院坪抬高", () => {
+  const design = resolveVilla(defaultDimensions, newDraft());
+  const peak = Math.max(...roofLayouts(design).map(roof => roof.y + roof.rise));
+  const upperFloor = roadsideLotElevation + design.dimensions.site.rearRise;
+  assert.ok(upperFloor > roadsideLotElevation + peak,
+    `上排一楼 ${upperFloor} 应高于新宅屋脊 ${roadsideLotElevation + peak}`);
+  const site = buildSurroundings(design, "proposed");
+  const hall = site.getObjectByName("屋后房屋").children[0];
+  const mountain = positionsOf(site, "后山");
+  assert.equal(hall.position.y, upperFloor);
+  assert.ok(mountain.getY(0) >= upperFloor - 1, "后山起点应衔接抬高后的高处平台");
 });
 
 test("新宅按后墙净距向内落位，腾出的前坪延伸到临路侧", () => {

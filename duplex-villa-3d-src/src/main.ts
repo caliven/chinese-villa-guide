@@ -7,7 +7,7 @@ import { patchPlanDrawing } from "./plan-dom";
 import { withLoadingOverlay } from "./loading-overlay";
 import { areaM2, escapeHtml, formatMm } from "./units";
 import {
-  defaultDimensions, floorNames, lengthOf, newDraft, openingPoint, parseDimensions, resolveVilla,
+  defaultDimensions, floorNames, lengthOf, newDraft, openingPoint, parseDimensions, resolveVilla, widthOf,
   type LayoutDraft, type Point, type Scope, type Unit, type VillaDimensions,
 } from "./layout";
 import { buildFloorModel, scopeBounds } from "./model";
@@ -346,10 +346,43 @@ const siteInputs = inputs(siteKeys.map(key => `site-param-${key}`));
 const frontWidthInput = $<HTMLInputElement>("plot-front-width");
 let frontWidthEdited = false;
 
+function readParamNumber(input: HTMLInputElement) {
+  const text = input.value.trim().replace(/[，．。,]/g, ".").replace(/[−－]/g, "-");
+  const value = Number(text);
+  if (!text || !Number.isFinite(value)) throw new Error(`请填写有效数字：${input.closest("label")?.childNodes[0]?.textContent?.toString().trim() || input.id}`);
+  return Math.round(value);
+}
+
 function readSiteInputs() {
-  const site = parseSite(Object.fromEntries(siteKeys.map((key, i) => [key, siteInputs[i].valueAsNumber])));
+  const site = parseSite(Object.fromEntries(siteKeys.map((key, i) => [key, readParamNumber(siteInputs[i])])));
   if (!frontWidthEdited) return site;
-  return parseSite({ ...site, plotEastDepth: plotEastDepthForFront(site, frontWidthInput.valueAsNumber) });
+  return parseSite({ ...site, plotEastDepth: plotEastDepthForFront(site, readParamNumber(frontWidthInput)) });
+}
+
+function updateDimensionsMeta(area?: number) {
+  try {
+    const draftSize = {
+      bays: bayInputs.map(input => Number(input.value)),
+      depth: Number(extras[0].value),
+      site: readSiteInputs(),
+    };
+    const width = draftSize.bays.every(Number.isFinite) ? draftSize.bays.reduce((sum, bay) => sum + bay, 0) : widthOf(dimensions);
+    $("dimensions-meta-width").textContent = formatMm(Number.isFinite(width) ? width : widthOf(dimensions));
+    $("dimensions-meta-depth").textContent = formatMm(Number.isFinite(draftSize.depth) ? draftSize.depth : dimensions.depth);
+    $("dimensions-meta-bearing").textContent = formatBearingOffset(
+      Number.isFinite(draftSize.site.houseBearingOffset) ? draftSize.site.houseBearingOffset : dimensions.site.houseBearingOffset);
+    if (area != null) $("dimensions-meta-plot").textContent = area.toFixed(1);
+    else {
+      try { $("dimensions-meta-plot").textContent = plotMetrics(draftSize.site).area.toFixed(1); }
+      catch { $("dimensions-meta-plot").textContent = "—"; }
+    }
+  } catch {
+    $("dimensions-meta-width").textContent = formatMm(widthOf(dimensions));
+    $("dimensions-meta-depth").textContent = formatMm(dimensions.depth);
+    $("dimensions-meta-bearing").textContent = formatBearingOffset(dimensions.site.houseBearingOffset);
+    try { $("dimensions-meta-plot").textContent = plotMetrics(dimensions.site).area.toFixed(1); }
+    catch { $("dimensions-meta-plot").textContent = "—"; }
+  }
 }
 
 function showSurveyRuns() {
@@ -361,9 +394,11 @@ function showSurveyRuns() {
     const roadLimited = settings.plotWestDepth - westDepth >= 0.5 || settings.plotEastDepth - eastDepth >= 0.5;
     $("plot-runs").textContent = `实际边长（mm） 后界 ${formatMm(settings.plotRearWidth)} · 西侧 ${formatMm(westDepth)} · 东侧 ${formatMm(eastDepth)} · 临路斜边 ${formatMm(frontWidth)}。面积 ${area.toFixed(2)} ㎡。${roadLimited ? "进深已按路肩收限。" : ""}`;
     $("survey-runs").textContent = `图纸联动尺寸：东侧至老宅后墙 ${formatMm(east)}，临路斜边约 ${formatMm(diagonal)} mm。`;
+    updateDimensionsMeta(area);
   } catch (error) {
     $("survey-runs").textContent = "填入有效的场地尺寸后显示联动读数。";
     $("plot-runs").textContent = error instanceof Error ? error.message : "请检查宅基地边长。";
+    updateDimensionsMeta();
   }
 }
 
@@ -376,8 +411,8 @@ function fillDimensions() {
 }
 
 function readDimensions() {
-  const [depth, entryRise, eave, crownRise] = extras.map(input => input.valueAsNumber);
-  return parseDimensions({ bays: bayInputs.map(input => input.valueAsNumber), heights: heightInputs.map(input => input.valueAsNumber),
+  const [depth, entryRise, eave, crownRise] = extras.map(readParamNumber);
+  return parseDimensions({ bays: bayInputs.map(readParamNumber), heights: heightInputs.map(readParamNumber),
     depth, entryRise, eave, crownRise, site: readSiteInputs() });
 }
 
@@ -431,17 +466,36 @@ const versions = createVersionControls({
   canSaveLayout: () => editing,
 });
 
-const dimensionForm = $<HTMLFormElement>("dimensions-form");
-dimensionForm.addEventListener("submit", event => {
-  event.preventDefault();
+function applyDimensions() {
   if (versions.busy) return;
+  const panel = $("dimensions-panel");
+  const busy = $("dimensions-busy");
+  const error = $("dimensions-error");
+  panel.classList.add("is-busy");
+  busy.hidden = false;
+  error.hidden = true;
   try {
     update(readDimensions(), draft);
     fillDimensions();
     versions.markSelected("尺寸", "");
     versions.tell("尺寸", "已应用建筑与场地尺寸，可保存版本。");
-  } catch (error) { versions.tellError("尺寸", error); }
-});
+  } catch (err) {
+    versions.tellError("尺寸", err);
+    error.hidden = false;
+    error.textContent = err instanceof Error ? err.message : "应用失败。";
+    const message = err instanceof Error ? err.message : "";
+    const pane = message.includes("开间") || message.includes("进深") || message.includes("层高") || message.includes("出檐") || message.includes("官帽")
+      ? $("size-pane-building")
+      : message.includes("宅基地") || message.includes("临路") ? $("size-pane-plot")
+        : message.includes("朝向") || message.includes("西侧") || message.includes("屋后") ? $("size-pane-placement")
+          : undefined;
+    if (pane) selectSizeTab($(pane.getAttribute("aria-labelledby")!) as HTMLButtonElement);
+  } finally {
+    panel.classList.remove("is-busy");
+    busy.hidden = true;
+  }
+}
+$("dimensions-apply").addEventListener("click", () => applyDimensions());
 for (const [index, input] of bayInputs.entries()) {
   input.addEventListener("input", () => { bayInputs[4 - index].value = input.value; });
 }
@@ -460,11 +514,17 @@ frontWidthInput.addEventListener("change", () => {
 
 const sizeTabs = Array.from($("dimensions-panel").querySelectorAll<HTMLButtonElement>("[data-size-tab]"));
 function selectSizeTab(tab: HTMLButtonElement) {
+  const id = tab.dataset.sizeTab;
   for (const button of sizeTabs) {
     const selected = button === tab;
+    button.classList.toggle("active", selected);
     button.setAttribute("aria-selected", String(selected));
     button.tabIndex = selected ? 0 : -1;
-    $(button.getAttribute("aria-controls")!).hidden = !selected;
+  }
+  for (const pane of $("dimensions-panel").querySelectorAll<HTMLElement>("[data-size-pane]")) {
+    const on = pane.dataset.sizePane === id;
+    pane.classList.toggle("active", on);
+    pane.hidden = !on;
   }
 }
 for (const [i, tab] of sizeTabs.entries()) {
@@ -479,25 +539,80 @@ for (const [i, tab] of sizeTabs.entries()) {
     next.focus();
   });
 }
-dimensionForm.addEventListener("invalid", () => {
-  const invalid = dimensionForm.querySelector<HTMLInputElement>("input:invalid");
-  const pane = invalid?.closest<HTMLElement>("[data-size-pane]");
-  if (pane) selectSizeTab($(pane.getAttribute("aria-labelledby")!) as HTMLButtonElement);
-}, true);
-function showDimensions(show: boolean) {
-  $("dimensions-panel").hidden = !show;
-  $("dimensions-toggle").setAttribute("aria-expanded", String(show));
-  if (show) {
-    fillDimensions();
-    sizeTabs.find(tab => tab.tabIndex === 0)?.focus();
-  }
-  else $("dimensions-toggle").focus();
+
+let paramsPanelTrigger: HTMLElement | null = null;
+function positionParamsFloat() {
+  const panel = $("params-float");
+  const toggle = $("open-params-panel");
+  const header = document.querySelector(".app-header");
+  if (!panel || panel.hasAttribute("hidden") || !header) return;
+  const headerRect = header.getBoundingClientRect();
+  const toggleRect = toggle.getBoundingClientRect();
+  const margin = 12;
+  const preferredWidth = Math.min(810, window.innerWidth - margin * 2);
+  const right = Math.min(window.innerWidth - margin, toggleRect.right);
+  const left = Math.max(margin, right - preferredWidth);
+  panel.style.top = `${Math.round(headerRect.bottom)}px`;
+  panel.style.left = `${Math.round(left)}px`;
+  panel.style.width = `${Math.round(Math.min(preferredWidth, window.innerWidth - left - margin))}px`;
+  panel.style.maxHeight = `${Math.round(Math.max(240, window.innerHeight - headerRect.bottom - margin))}px`;
 }
-$("dimensions-toggle").addEventListener("click", () => showDimensions($("dimensions-panel").hasAttribute("hidden")));
-$("dimensions-close").addEventListener("click", () => showDimensions(false));
-$("dimensions-panel").addEventListener("keydown", event => {
-  if (event.key === "Escape") { event.stopPropagation(); showDimensions(false); }
+
+function setParamsPanelOpen(open: boolean) {
+  const panel = $("params-float");
+  const toggle = $("open-params-panel");
+  if (open) {
+    const active = document.activeElement;
+    paramsPanelTrigger = active instanceof HTMLElement ? active : toggle;
+  }
+  panel.hidden = !open;
+  toggle.classList.toggle("active", open);
+  toggle.setAttribute("aria-pressed", String(open));
+  if (open) {
+    fillDimensions();
+    positionParamsFloat();
+    const firstField = panel.querySelector<HTMLInputElement>("input:not([type=file])");
+    firstField?.focus({ preventScroll: true });
+  } else {
+    paramsPanelTrigger?.focus({ preventScroll: true });
+    paramsPanelTrigger = null;
+  }
+}
+
+$("open-params-panel").addEventListener("click", () => setParamsPanelOpen($("params-float").hasAttribute("hidden")));
+$("open-params-from-inspector").addEventListener("click", () => setParamsPanelOpen(true));
+$("params-float").addEventListener("click", event => {
+  if ((event.target as HTMLElement | null)?.closest?.("[data-params-close]")) setParamsPanelOpen(false);
 });
+document.addEventListener("pointerdown", event => {
+  const panel = $("params-float");
+  if (panel.hasAttribute("hidden")) return;
+  const target = event.target as Element | null;
+  if (!target || panel.contains(target)) return;
+  if (target.closest("#open-params-panel, #open-params-from-inspector")) return;
+  setParamsPanelOpen(false);
+});
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || $("params-float").hasAttribute("hidden")) return;
+  event.stopPropagation();
+  setParamsPanelOpen(false);
+});
+window.addEventListener("resize", () => {
+  if (!$("params-float").hasAttribute("hidden")) positionParamsFloat();
+});
+$("dimensions-reset").addEventListener("click", () => {
+  if (versions.busy) return;
+  if (!window.confirm("确定恢复正式默认尺寸？当前面板中未应用的修改将被替换。")) return;
+  try {
+    update(defaultDimensions, draft);
+    fillDimensions();
+    versions.markSelected("尺寸", "");
+    versions.tell("尺寸", "已恢复正式默认尺寸，可保存版本。");
+  } catch (error) { versions.tellError("尺寸", error); }
+});
+for (const input of [...bayInputs, ...extras, ...siteInputs.filter((_, i) => siteKeys[i] === "houseBearingOffset")]) {
+  input.addEventListener("input", () => updateDimensionsMeta());
+}
 
 function worldPoint(event: MouseEvent): Point | null {
   const matrix = drawingHost.querySelector<SVGGElement>(".plan-world")?.getScreenCTM();

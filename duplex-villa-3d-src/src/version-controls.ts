@@ -25,7 +25,6 @@ interface VersionHost {
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const controlPrefix = { 尺寸: "dimensions", 户型: "layout" } as const;
 const sizeSelectionKey = "duplex-villa/version/尺寸";
 const defaultLayoutKey = "duplex-villa/default-layout";
 const browserLayoutPrefix = "duplex-villa/browser-layout/";
@@ -86,15 +85,20 @@ export function createVersionControls(host: VersionHost) {
     tell(kind, error instanceof Error ? error.message : "版本操作失败。", true);
   }
 
+  function sizeDeletable(id: string) {
+    return !!id && id !== formalVersionId && (localSizes.has(id) || writable.尺寸 && published.尺寸.some(version => version.id === id));
+  }
+
   function syncControls() {
-    for (const kind of versionKinds) {
-      const prefix = controlPrefix[kind];
-      for (const suffix of ["save", "import", "export"]) {
-        const cannotSave = kind === "户型" && suffix === "save" && host.canSaveLayout?.() === false;
-        $(`${prefix}-${suffix}`).toggleAttribute("disabled", busy || cannotSave);
-      }
-      $(kind === "尺寸" ? "dimensions-version" : "layout-version-select").toggleAttribute("disabled", busy);
+    for (const suffix of ["save", "import", "export"]) {
+      const cannotSave = suffix === "save" && host.canSaveLayout?.() === false;
+      $("layout-" + suffix).toggleAttribute("disabled", busy || cannotSave);
     }
+    $("layout-version-select").toggleAttribute("disabled", busy);
+    for (const id of ["dimensions-save", "dimensions-export", "dimensions-load", "dimensions-version", "dimensions-apply", "dimensions-reset"]) {
+      $(id).toggleAttribute("disabled", busy);
+    }
+    $("dimensions-delete").toggleAttribute("disabled", busy || !sizeDeletable($<HTMLSelectElement>("dimensions-version").value));
     for (const id of ["layout-new-version", "layout-copy-version", "layout-reset", "layout-version-cancel", "layout-version-submit"]) {
       $(id).toggleAttribute("disabled", busy);
     }
@@ -119,7 +123,7 @@ export function createVersionControls(host: VersionHost) {
       : [$<HTMLSelectElement>("layout-version-select"), document.querySelector<HTMLSelectElement>("#scene-layout-select")];
     for (const select of selects) {
       if (!select) continue;
-      const workingCopy = new Option("（当前草稿）", "");
+      const workingCopy = new Option(kind === "尺寸" ? "（当前尺寸）" : "（当前草稿）", "");
       workingCopy.disabled = true;
       select.replaceChildren(workingCopy, ...list.map(version => new Option(
         kind === "尺寸" ? version.title : `${version.title}${version.id === (startupLayout || formalVersionId) ? "（默认）" : ""} · ${clock.format(new Date(version.savedAt))}`,
@@ -184,26 +188,70 @@ export function createVersionControls(host: VersionHost) {
     localLayouts.set(version.id, version);
   }
 
+  function makeSizeTitle(now = new Date()) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+    }).formatToParts(now);
+    const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value ?? "00";
+    return `尺寸-${get("year")}${get("month")}${get("day")}-${get("hour")}${get("minute")}${get("second")}`;
+  }
+
   async function saveDimensions() {
-    const name = $<HTMLInputElement>("dimensions-name");
-    const title = versionTitle(name.value);
-    const dimensions = host.readDimensions();
+    const title = makeSizeTitle();
+    const dimensions = host.getDimensions();
     const layout = host.getDraft();
     resolveVilla(dimensions, layout);
     if (writable.尺寸) {
       const version = parseVersion(await requestVersion("POST", "尺寸", { title, value: dimensions, dimensions, layout }), "尺寸");
       recordPublished(version);
       activate(version);
-      tell("尺寸", `已保存「${version.title}」。`);
+      tell("尺寸", `已保存版本「${version.title}」。`);
     } else {
       const version = makeVersion("尺寸", dimensions, crypto.randomUUID(), title, new Date().toISOString());
       localSizes.set(version.id, version);
       recordPublished(version);
       activate(version, false);
       download(version);
-      tell("尺寸", `已下载「${version.title}」。可重新导入此文件。`);
+      tell("尺寸", `已保存并下载「${version.title}」。`);
     }
-    name.value = "";
+  }
+
+  async function exportDimensions() {
+    const dimensions = host.getDimensions();
+    const layout = host.getDraft();
+    resolveVilla(dimensions, layout);
+    const title = allVersions("尺寸").find(version => version.id === selected.尺寸)?.title || "当前尺寸";
+    download(makeVersion("尺寸", dimensions, crypto.randomUUID(), title, new Date().toISOString()));
+    tell("尺寸", "已保存到文件。");
+  }
+
+  async function loadSelectedDimensions() {
+    const id = $<HTMLSelectElement>("dimensions-version").value;
+    if (!id) throw new Error("请先选择一个已保存的尺寸版本。");
+    const version = await loadVersion("尺寸", id);
+    activate(version);
+    tell("尺寸", `已载入「${version.title}」。`);
+  }
+
+  async function deleteSelectedDimensions() {
+    const id = selected.尺寸 || $<HTMLSelectElement>("dimensions-version").value;
+    if (!sizeDeletable(id)) throw new Error("请先选择可删除的尺寸版本（正式默认不可删）。");
+    const current = allVersions("尺寸").find(version => version.id === id);
+    if (!current) throw new Error("未找到要删除的尺寸版本。");
+    if (!window.confirm(`确定删除尺寸版本「${current.title}」？不可撤销。`)) return;
+    if (localSizes.has(id)) localSizes.delete(id);
+    if (writable.尺寸 && published.尺寸.some(version => version.id === id)) {
+      await requestVersion("DELETE", "尺寸", { id });
+    }
+    published.尺寸 = published.尺寸.filter(version => version.id !== id);
+    markSelected("尺寸", "");
+    try {
+      activate(await loadVersion("尺寸", formalVersionId));
+      tell("尺寸", `已删除「${current.title}」。`);
+    } catch {
+      tell("尺寸", `已删除「${current.title}」。正式版本载入失败，当前画面保留。`, true);
+    }
   }
 
   async function persistLayout(value: LayoutDraft, title: string, existing?: VersionSummary) {
@@ -335,51 +383,47 @@ export function createVersionControls(host: VersionHost) {
     });
   };
 
-  for (const kind of versionKinds) {
-    const prefix = controlPrefix[kind];
+  $("dimensions-version").addEventListener("change", () => syncControls());
+  $("dimensions-load").addEventListener("click", () => void run("尺寸", loadSelectedDimensions));
+  $("dimensions-delete").addEventListener("click", () => void run("尺寸", deleteSelectedDimensions));
+  $("dimensions-save").addEventListener("click", () => void run("尺寸", saveDimensions));
+  $("dimensions-export").addEventListener("click", () => void run("尺寸", exportDimensions));
+
+  {
     const selectVersion = (event: Event) => {
       const id = (event.currentTarget as HTMLSelectElement).value;
-      if (id && id !== selected[kind]) void run(kind, async () => {
-        const version = await loadVersion(kind, id);
+      if (id && id !== selected.户型) void run("户型", async () => {
+        const version = await loadVersion("户型", id);
         activate(version);
-        tell(kind, `已载入「${version.title}」。`);
+        tell("户型", `已载入「${version.title}」。`);
       });
     };
-    $(kind === "尺寸" ? "dimensions-version" : "layout-version-select").addEventListener("change", selectVersion);
-    if (kind === "户型") document.getElementById("scene-layout-select")?.addEventListener("change", selectVersion);
-    $(prefix + "-save").addEventListener("click", () => void run(kind, kind === "尺寸" ? saveDimensions : saveLayout));
-    $(prefix + "-export").addEventListener("click", event => {
+    $("layout-version-select").addEventListener("change", selectVersion);
+    document.getElementById("scene-layout-select")?.addEventListener("change", selectVersion);
+    $("layout-save").addEventListener("click", () => void run("户型", saveLayout));
+    $("layout-export").addEventListener("click", event => {
       closeMenu(event.currentTarget as Element);
-      void run(kind, () => {
-        const dimensions = kind === "尺寸" ? host.readDimensions() : host.getDimensions();
+      void run("户型", () => {
+        const dimensions = host.getDimensions();
         const layout = host.getDraft();
         resolveVilla(dimensions, layout);
-        const title = allVersions(kind).find(version => version.id === selected[kind])?.title || (kind === "户型" && importedTitle) || "当前草稿";
-        download(makeVersion(kind, kind === "尺寸" ? dimensions : layout, crypto.randomUUID(), title, new Date().toISOString()));
-        tell(kind, "JSON 已下载。");
+        const title = allVersions("户型").find(version => version.id === selected.户型)?.title || importedTitle || "当前草稿";
+        download(makeVersion("户型", layout, crypto.randomUUID(), title, new Date().toISOString()));
+        tell("户型", "JSON 已下载。");
       });
     });
-    $<HTMLInputElement>(prefix + "-import").addEventListener("change", event => {
+    $<HTMLInputElement>("layout-import").addEventListener("change", event => {
       const input = event.currentTarget as HTMLInputElement;
       const file = input.files?.[0];
       input.value = "";
       closeMenu(input);
-      if (file) void run(kind, async () => {
+      if (file) void run("户型", async () => {
         const data: unknown = JSON.parse(await file.text());
-        if (kind === "户型") {
-          const version = parseLayoutImport(data, crypto.randomUUID(), new Date().toISOString());
-          host.apply(host.getDimensions(), version.value, { resetHistory: true, fillDimensions: false });
-          importedTitle = version.title;
-          markSelected("户型", "");
-          tell("户型", `已导入「${version.title}」，可保存为户型版本。`);
-        } else {
-          const version = { ...parseVersion(data, "尺寸"), id: crypto.randomUUID() };
-          resolveVilla(version.value, host.getDraft());
-          localSizes.set(version.id, version);
-          recordPublished(version);
-          activate(version, false);
-          tell("尺寸", `已导入「${version.title}」。`);
-        }
+        const version = parseLayoutImport(data, crypto.randomUUID(), new Date().toISOString());
+        host.apply(host.getDimensions(), version.value, { resetHistory: true, fillDimensions: false });
+        importedTitle = version.title;
+        markSelected("户型", "");
+        tell("户型", `已导入「${version.title}」，可保存为户型版本。`);
       });
     });
   }
