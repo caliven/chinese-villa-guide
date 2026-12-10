@@ -1,0 +1,111 @@
+.duplex-drawing-sheet {
+  box-sizing: border-box;
+  display: grid;
+  gap: 10px;
+  width: min(100%, 1340px);
+  margin: 0 auto;
+  padding: 12px 16px 18px;
+}
+
+.duplex-drawing-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+.duplex-drawing-head h3 {
+  margin: 0 auto 0 0;
+  font-size: 15px;
+  color: #343e36;
+}
+
+.duplex-drawing-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.duplex-drawing-head .secondary-button {
+  width: auto;
+  min-height: 28px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.duplex-drawing-tabs button[aria-pressed="true"] {
+  color: #284839;
+  background: #e4eee6;
+  border-color: #789585;
+}
+
+.duplex-drawing-head button:focus-visible {
+  outline: 2px solid #476e59;
+  outline-offset: 2px;
+}
+
+.duplex-drawing-paper {
+  border: 1px solid #d7dacf;
+  background: #fbfaf6;
+}
+
+.duplex-drawing-paper > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.duplex-drawing-paper [data-courtyard-dim] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.duplex-drawing-paper [data-courtyard-dim].dragging {
+  cursor: grabbing;
+}
+
+.duplex-drawing-paper [data-courtyard-dim] .courtyard-dim-handle {
+  pointer-events: stroke;
+}
+
+.duplex-drawing-paper [data-courtyard-dim]:is(:hover, :focus-visible, .dragging) .dim-span {
+  stroke: #aa6a27;
+  stroke-width: 44;
+}
+
+.duplex-drawing-note {
+  margin: 0;
+  color: #566257;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.duplex-drawing-levels {
+  width: min(100%, 480px);
+  border-collapse: collapse;
+  color: #3e4d42;
+  background: #fbfaf6;
+  font-size: 12px;
+}
+
+.duplex-drawing-levels caption {
+  padding: 6px 0;
+  text-align: left;
+  font-weight: 650;
+}
+
+.duplex-drawing-levels th,
+.duplex-drawing-levels td {
+  border-bottom: 1px solid #dedfd7;
+  padding: 4px 9px;
+}
+
+.duplex-drawing-levels th {
+  text-align: left;
+  font-weight: 550;
+}
+
+.duplex-drawing-levels td {
+  font-variant-numeric: tabular-nums;
+}

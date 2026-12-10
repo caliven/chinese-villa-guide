@@ -7,6 +7,8 @@
     "build": "npm run build --prefix villa-3d-src && npm run build --prefix villa-real-scene-src",
     "check": "npm run check --prefix villa-3d-src",
     "dev:villa": "npm run dev --prefix villa-3d-src",
-    "dev:real-scene": "npm run dev --prefix villa-real-scene-src"
+    "dev:real-scene": "npm run dev --prefix villa-real-scene-src",
+    "dev:duplex": "npm run dev --prefix duplex-villa-3d-src",
+    "build:duplex": "npm run build --prefix duplex-villa-3d-src"
   }
 }

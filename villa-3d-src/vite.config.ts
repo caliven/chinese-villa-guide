@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [dataSavePlugin(), schemeSavePlugin(), repoRootDevPlugin()],
   server: {
     host: "127.0.0.1",
-    open: "/villa-3d/",
+    open: "/docs/",
     fs: {
       // 开发服务对外等同仓库根：可读 docs／日照／原始资料／实景等兄弟目录
       allow: repoRootFsAllow(),

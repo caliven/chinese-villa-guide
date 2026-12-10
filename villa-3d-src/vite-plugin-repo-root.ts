@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import type { Plugin } from "vite";
+import { buildDuplexMaterialsManifest, duplexMaterialsDir } from "../duplex-villa-3d-src/materials-manifest.ts";
+import { duplexVersionsMiddleware } from "../duplex-villa-3d-src/versions-plugin.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -37,12 +39,15 @@ const MIME: Record<string, string> = {
  * 这样顶栏／文档里的 `../xxx/` 相对链接在 `npm run dev` 下与 18888 静态服务一致。
  */
 export function repoRootDevPlugin(): Plugin {
+  const duplexMaterialsUrl = "/duplex-villa-3d/duplex-materials";
   const mounts: { url: string; dir: string }[] = [
     { url: "/docs", dir: path.join(repoRoot, "docs") },
     { url: "/sunlight-3d", dir: path.join(repoRoot, "sunlight-3d") },
     { url: "/original-materials", dir: path.join(repoRoot, "original-materials") },
     { url: "/原始资料", dir: path.join(repoRoot, "原始资料") },
     { url: "/villa-real-scene", dir: path.join(repoRoot, "villa-real-scene") },
+    { url: duplexMaterialsUrl, dir: path.resolve(duplexMaterialsDir) },
+    { url: "/duplex-villa-3d", dir: path.join(repoRoot, "duplex-villa-3d") },
     { url: "/scripts", dir: path.join(repoRoot, "scripts") },
   ];
 
@@ -54,6 +59,7 @@ export function repoRootDevPlugin(): Plugin {
       });
     },
     configureServer(server) {
+      server.middlewares.use(duplexVersionsMiddleware("/duplex-villa-3d"));
       server.middlewares.use((req, res, next) => {
         const [pathPart, query = ""] = (req.url ?? "").split("?");
         let pathname: string;
@@ -76,6 +82,20 @@ export function repoRootDevPlugin(): Plugin {
           const rest = pathname.slice("/villa-3d".length) || "/";
           req.url = query ? `${rest}?${query}` : rest;
           return next();
+        }
+
+        if (pathname === "/duplex-villa-3d") {
+          res.statusCode = 302;
+          res.setHeader("Location", query ? `/duplex-villa-3d/?${query}` : "/duplex-villa-3d/");
+          res.end();
+          return;
+        }
+
+        if (pathname === `${duplexMaterialsUrl}/manifest.js`) {
+          res.setHeader("Content-Type", MIME[".js"]);
+          res.setHeader("Cache-Control", "no-store");
+          res.end(buildDuplexMaterialsManifest());
+          return;
         }
 
         for (const { url, dir } of mounts) {

@@ -1,0 +1,124 @@
+.duplex-dim-label, .duplex-plan-label { font-size: 310px; text-anchor: middle; fill: #62564b; }
+.duplex-plan-label { font-size: 380px; font-weight: 600; }
+
+.duplex-floor-fill { fill: #fffdf8; }
+.duplex-room { fill: #f2eee4; }
+.duplex-room.right { fill: #e9efea; }
+.duplex-room.shared { fill: #f3e5c9; }
+.duplex-room.bedroom { fill: #e9e1d4; }
+.duplex-room.right.bedroom { fill: #dee8df; }
+.duplex-terrace { fill: #e9ece8; stroke: #86978b; stroke-width: 48; }
+.duplex-stair { fill: #ede7db; stroke: #94826c; stroke-width: 29; stroke-dasharray: 115 72; }
+.duplex-stair-lines { fill: none; stroke: #a09481; stroke-width: 24; }
+.duplex-wall { fill: none; stroke: #50483e; }
+.duplex-wall-group.is-selected > .duplex-wall { stroke: #b5653a; }
+.duplex-wall-hit { fill: none; stroke: transparent; stroke-width: 340; }
+.duplex-wall-hit { pointer-events: stroke; cursor: pointer; }
+.duplex-window { fill: none; stroke: #57838b; stroke-width: 44; }
+.duplex-door { fill: none; stroke: #926742; stroke-width: 28; }
+.duplex-room-label, .duplex-door-label { text-anchor: middle; fill: #514537; font-size: 275px; paint-order: stroke; stroke: #fffdf8; stroke-width: 34; }
+.duplex-door-label { font-size: 220px; fill: #815735; }
+.duplex-dimensions path { fill: none; stroke: #857a6b; stroke-width: 24; }
+.duplex-settings * { box-sizing: border-box; }
+.duplex-settings {
+  position: fixed;
+  z-index: 30;
+  inset: 70px 18px auto auto;
+  width: min(820px, calc(100vw - 36px));
+  max-height: calc(100dvh - 94px);
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: #fffcf6;
+  border: 1px solid #d6c7b2;
+  border-radius: 10px;
+  box-shadow: 0 12px 36px #34281840;
+}
+.duplex-settings-heading, .duplex-version-save, .duplex-file-actions { display: flex; align-items: center; gap: 6px; }
+.duplex-settings-heading { justify-content: space-between; margin-bottom: 10px; flex-shrink: 0; }
+.duplex-settings h2 { font-size: 17px; margin: 0; }
+.duplex-settings fieldset { margin: 0; padding: 8px 12px 10px; border: 1px solid #ded4c4; border-radius: 6px; }
+.duplex-settings fieldset + fieldset { margin-top: 12px; }
+.duplex-settings legend, .duplex-settings label { font-size: 13px; }
+.duplex-settings legend { font-weight: 650; }
+.duplex-settings p { margin: 5px 0; }
+.duplex-settings-tabs { display: flex; gap: 6px; border-bottom: 1px solid #ded4c4; padding-bottom: 8px; flex-shrink: 0; }
+.duplex-settings-tabs button[aria-selected="true"],
+.duplex-settings .layout-save-btn { background: #355748; border-color: #355748; color: #fffdf8; }
+.duplex-settings-body { min-height: 0; overflow-y: auto; padding: 12px 2px 4px; }
+.duplex-bay-fields, .duplex-dimension-fields { display: grid; gap: 12px; }
+.duplex-bay-fields { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.duplex-dimension-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 10px 0; }
+.duplex-dimension-fields label, .duplex-bay-fields label { display: grid; align-content: end; gap: 4px; }
+.duplex-plot-summary { padding: 9px 12px; background: #f5eee0; border-radius: 5px; font-size: 13px; }
+.duplex-settings input:not([type=file]), .duplex-version-controls select, .duplex-version-save input {
+  min-width: 0;
+  width: 100%;
+  padding: 5px 6px;
+  color: #3e3529;
+  background: #fffdf8;
+  border: 1px solid #cfbfaa;
+  border-radius: 4px;
+  font: inherit;
+}
+.duplex-settings input::-webkit-inner-spin-button { appearance: none; }
+.duplex-version-controls { display: grid; gap: 7px; }
+.duplex-settings .duplex-version-controls {
+  grid-template-columns: minmax(120px, 1fr) minmax(170px, 1fr) auto auto;
+  align-items: end;
+  flex-shrink: 0;
+  border-top: 1px solid #ded4c4;
+  padding-top: 9px;
+  margin-top: 11px;
+}
+.duplex-settings .duplex-message { grid-column: 1 / -1; margin: 0; }
+.duplex-version-controls button, .duplex-settings button, .duplex-file-actions label {
+  border: 1px solid #cdbda5;
+  padding: 5px 8px;
+  border-radius: 5px;
+  color: #493c2e;
+  font-size: 12px;
+  background: #f4ecde;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.duplex-version-controls button:disabled { cursor: default; opacity: .65; }
+.duplex-message { font-size: 12px; min-height: 1.4em; }
+#layout-save-status { min-width: 140px; }
+#dimensions-status[data-error="true"], #layout-save-status[data-error="true"] { color: #a13828; }
+
+#site-inspector .area-number { font-size: 49px; }
+#site-inspector section { padding-top: 12px; padding-bottom: 12px; }
+
+
+#plan-drawing:has(.editor-floor-svg) { position: absolute; inset: 0; padding: 0; overflow: hidden; }
+#plan-drawing > .editor-floor-svg { display: block; width: 100%; height: 100%; touch-action: none; }
+#designer-scene-host canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.duplex-room-caption { pointer-events: none; }
+.duplex-room-area { font-size: 190px; text-anchor: middle; fill: #786d61; }
+.duplex-room-group.is-selected > :is(rect, polygon), .duplex-stair-group.is-selected .duplex-stair { stroke: #b5653a; stroke-width: 50; }
+.duplex-opening.is-selected .duplex-wall-hit { stroke: #b5653a55; }
+.duplex-wall.virtual { stroke: #887d6a; stroke-dasharray: 100 75; }
+.duplex-void { fill: #fbfaf6; stroke: #91745c; stroke-width: 32; stroke-dasharray: 90 65; }
+.duplex-column { fill: #796e59; }
+.duplex-clearance { fill: #ac825719; stroke: #ac8257; stroke-width: 25; stroke-dasharray: 80 70; pointer-events: none; }
+.duplex-room-chip { background: #d5c4a6; }
+.duplex-room-chip.right { background: #c1cbbe; }
+.duplex-room-chip.shared { background: #e2c89b; }
+.duplex-furniture-fallback { fill: #ceb99f; stroke: #685848; stroke-width: 24; }
+.duplex-opening .door-leaf, .duplex-opening .door-swing, .duplex-opening .window { fill: none; }
+.duplex-opening .door-gap { stroke: transparent; }
+.duplex-opening .sliding-panel { fill: #a4bfc5; stroke: #587f86; stroke-width: 25; }
+.duplex-opening .sliding-arrow { stroke: #587f86; stroke-width: 20; fill: none; }
+.plan-designer .designer-grid .designer-canvas { background-image: none; }
+#duplex-object-form fieldset { display: grid; gap: 6px; padding: 6px 8px 8px; min-width: 0; border: 0; }
+#duplex-object-form legend { font-size: 13px; font-weight: 650; padding: 0 0 4px; }
+#duplex-object-form select, #duplex-object-form input { min-width: 0; width: 100%; }
+.layout-inspector-float { right: auto; }
+.layout-inspector-float legend { cursor: move; touch-action: none; }
+[hidden] { display: none !important; }
+
+.plan-designer .layout-version-label select { width: 152px; }
+#room-notes-list:empty { display: none; }
+#room-notes-list { padding-left: 20px; white-space: pre-wrap; max-height: 32vh; overflow: auto; }
+#room-note-text { width: 100%; padding: 8px; font: inherit; }
