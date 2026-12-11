@@ -55,3 +55,33 @@ test("PlanSession 工具切换会清画墙草稿", () => {
   assert.equal(session.tool, "select");
   session.dispose();
 });
+
+test("PlanSession 洞口选中键可往返（含无斜杠 id）", () => {
+  const draft = newDraft();
+  let current = draft;
+  const port = createDuplexDocumentPort({
+    getDraft: () => current,
+    getVilla: () => resolveVilla(defaultDimensions, current),
+    getFloor: () => 0,
+    getScope: () => "all",
+    commitDraft: next => { current = next; },
+    redraw: () => {},
+    toast: () => {},
+  });
+  const host = { addEventListener() {}, removeEventListener() {}, querySelector: () => null };
+  const session = new PlanSession({
+    port,
+    host: /** @type {any} */ (host),
+    flipZ: true,
+    worldPoint: () => ({ x: 0, z: 0 }),
+  });
+  session.selectKey("opening:portico-front/0", false, true);
+  assert.equal(session.selection?.kind, "opening");
+  assert.equal(session.selection?.wallId, "portico-front");
+  assert.equal(session.selection?.id, "0");
+  session.selectKey("opening:opening-abc", false, true);
+  assert.equal(session.selection?.kind, "opening");
+  assert.equal(session.selection?.wallId, "");
+  assert.equal(session.selection?.id, "opening-abc");
+  session.dispose();
+});

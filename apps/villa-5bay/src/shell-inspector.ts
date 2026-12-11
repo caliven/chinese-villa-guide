@@ -24,7 +24,7 @@ export function duplexSiteInspectorHtml(title: string) {
     </section>
     <section>
       <h2>完整能力</h2>
-      <p class="micro">版本存盘／完整落位编辑可用 <a href="?scheme=duplex&amp;mount=1">?mount=1</a> 全程整包。</p>
+      <p class="micro">版本存盘／完整落位编辑用默认整包；精简宿主页仅 <a href="?scheme=villa-5bay&amp;hostPages=1">?hostPages=1</a>。</p>
     </section>`;
 }
 

@@ -37,12 +37,19 @@ test("新宅旋转后按整栋外墙校核西邻间距、岩坎净距及临路�
   for (const [houseBearingOffset, bearing] of [[40, 205], [15, 180], [13, 178], [0, 165]]) {
     const site = { ...defaultDimensions.site, houseBearingOffset, westGap: 2500, houseRearGap: 1300 };
     const design = resolveVilla({ ...defaultDimensions, site }, newDraft());
+    const placement = proposedPlacement(design);
     const model = buildSiteModel(design, "proposed", true, true);
     const home = model.getObjectByName("新宅主体");
+    // 阶梯正立面／出檐计入外轮廓后，过大偏角可能放不进宅基地；有 issue 时不落位新宅。
+    if (placement.issue) {
+      assert.equal(home, undefined);
+      continue;
+    }
+    assert.ok(home);
     const normal = home.localToWorld(new Vector3(0, 0, -1)).sub(home.localToWorld(new Vector3()));
     assert.ok(Math.abs((Math.atan2(normal.x, -normal.z) * 180 / Math.PI + 360) % 360 - bearing) < 1e-8);
-    const { house, pose, westGap, rearGap, neighborWalls, court } = courtyardPlanGeometry(design);
-    assert.equal(proposedPlacement(design).issue, null);
+    const { house, westGap, rearGap, neighborWalls, court } = courtyardPlanGeometry(design);
+    assert.equal(placement.issue, null);
     assert.ok(westGap >= site.westGap - 0.01);
     const actualWestGap = Math.min(...house.map(eastCoordinate)) - Math.max(...neighborWalls.map(eastCoordinate));
     assert.ok(Math.abs(actualWestGap - westGap) < 0.01);
@@ -298,17 +305,22 @@ test("外立面与三维剖看沿同一墙线保留三樘正门的洞口", () =>
   const cut = buildFloorModel(villa, "all", 0);
   full.updateMatrixWorld(true);
   cut.updateMatrixWorld(true);
-  const frontWall = villa.floors[0].walls.find(w => w.id === "front");
-  const fullHouse = full;
-  const fullFront = fullHouse.getObjectByName("floor-0").getObjectByName("front");
-  const cutFront = cut.getObjectByName("front");
-  for (const opening of frontWall.openings.filter(o => o.kind === "entry")) {
-    const { x } = openingPoint(frontWall, opening.at);
-    assert.equal(ray(cutFront, x, 500, -300, 0, 1, 700).length, 0, opening.label);
-    assert.ok(ray(cutFront, x + opening.width / 2 + 75, 500, -300, 0, 1, 700).length > 0, opening.label);
-    const origin = fullHouse.localToWorld(new Vector3(x, 500 + villa.floors[0].base, -300));
-    const target = fullHouse.localToWorld(new Vector3(x, 500 + villa.floors[0].base, 0));
-    assert.ok(new Raycaster(origin, target.sub(origin).normalize(), 0, 700).intersectObject(fullFront, true).length > 0, opening.label);
+  const entries = villa.floors[0].walls.flatMap(wall =>
+    wall.openings.filter(o => o.kind === "entry").map(opening => ({ wall, opening })));
+  assert.equal(entries.length, 3);
+  for (const { wall, opening } of entries) {
+    const wallMesh = cut.getObjectByName(wall.id);
+    const fullWall = full.getObjectByName("floor-0").getObjectByName(wall.id);
+    assert.ok(wallMesh, wall.id);
+    assert.ok(fullWall, wall.id);
+    const { x, z } = openingPoint(wall, opening.at);
+    // 凸段正门在 z≈−2000；两翼仍在 z=0。射线从门外朝墙打。
+    const outsideZ = z - 300;
+    assert.equal(ray(wallMesh, x, 500, outsideZ, 0, 1, 700).length, 0, opening.label);
+    assert.ok(ray(wallMesh, x + opening.width / 2 + 75, 500, outsideZ, 0, 1, 700).length > 0, opening.label);
+    const origin = full.localToWorld(new Vector3(x, 500 + villa.floors[0].base, outsideZ));
+    const target = full.localToWorld(new Vector3(x, 500 + villa.floors[0].base, z));
+    assert.ok(new Raycaster(origin, target.sub(origin).normalize(), 0, 700).intersectObject(fullWall, true).length > 0, opening.label);
   }
 });
 

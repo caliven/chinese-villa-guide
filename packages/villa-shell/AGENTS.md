@@ -10,7 +10,7 @@
 | `packages/villa-shell/` | `VillaPlugin` 契约、标签表、脏事件、资源前缀、尺寸抽屉停靠 |
 | `packages/plan-editor/` | 户型 2D 交互（PlanSession）与户型壳 CSS（勿污染宿主 `body`） |
 | `apps/villa-3bay/3bay-villa/` | 三开间插件（默认整包 mount） |
-| `apps/villa-5bay/` | 五开间插件（默认精简宿主页） |
+| `apps/villa-5bay/` | 五开间插件（默认整包 mount） |
 | `apps/stub-demo/` | 样例占位插件（始终宿主页） |
 | `apps/villa-3bay/3bay-real-scene/` | 实景合成查看器（壳内 iframe，非独立产品方案） |
 
@@ -29,9 +29,8 @@ villa-app (#app)
 - 尺寸：宿主 `installDimensionsPanelHtml` 在 mount 前写入抽屉；不再依赖整块 `#params-float` 事后停靠。
 - 户型：`VillaMountHandle.getDocumentPort()` 可供壳自绑 PlanSession；画布仍可由插件自管。
 - **整包 mount vs 精简宿主页**（`preferHostPages`）：
-  - 三开间默认 `preferHostPages=false`（整包 `mountAnhuaMain`）；`?hostPages=1` 强制宿主页。
-  - 五开间默认 `preferHostPages=true`；`?mount=1`／`hostPages=0` 全程整包。
-  - 宿主页由 `apps/villa-app/src/host-pages.ts` + `ThreeViewerShellHost` 渲染场地／户型；插件只供 `buildSite`／平面／尺寸 HTML。能力未迁完的检查器仍在整包内。
+  - 三／五开间默认 `preferHostPages=false`（整包 `mountAnhuaMain`／`mountDuplexApp`）；`?hostPages=1` 强制宿主页。
+  - 宿主页由 `apps/villa-app/src/host-pages.ts` + `ThreeViewerShellHost` 渲染场地／户型；插件只供 `buildSite`／平面／尺寸 HTML。相机姿态与检查器未迁完，日常勿用宿主页。
 
 ## 页签与 capabilities
 

@@ -1,4 +1,4 @@
-import { blankDraft, defaultDimensions, newDraft, resolveVilla, type LayoutDraft, type VillaDimensions } from "./layout.ts";
+import { blankDraft, defaultDimensions, resolveVilla, type LayoutDraft, type VillaDimensions } from "./layout.ts";
 import {
   compareVersions, formalVersionId, makeVersion, parseLayoutImport, parseVersion, versionKinds, versionSummary, versionTitle,
   type Version, type VersionKind, type VersionSummary,
@@ -464,11 +464,11 @@ export function createVersionControls(host: VersionHost) {
     ]);
     try {
       host.apply(size.status === "fulfilled" ? size.value.value : defaultDimensions,
-        layout.status === "fulfilled" ? layout.value.value : newDraft(), { resetHistory: true, fillDimensions: true });
+        layout.status === "fulfilled" ? layout.value.value : blankDraft(), { resetHistory: true, fillDimensions: true });
       markSelected("尺寸", size.status === "fulfilled" ? size.value.id : "", false);
       markSelected("户型", layout.status === "fulfilled" ? layout.value.id : "", false);
     } catch (error) {
-      host.apply(defaultDimensions, newDraft(), { resetHistory: true, fillDimensions: true });
+      host.apply(defaultDimensions, blankDraft(), { resetHistory: true, fillDimensions: true });
       for (const kind of versionKinds) {
         markSelected(kind, published[kind].some(version => version.id === formalVersionId) ? formalVersionId : "", false);
         tellError(kind, error);

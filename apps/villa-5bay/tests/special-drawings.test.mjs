@@ -91,7 +91,11 @@ test("四向立面按实际屋顶和当前层高出图，并随外部门窗修�
     assert.ok(svg.length < 250_000);
   }
   const changes = newDraft();
-  changes.floors[0].openings = [{ wallId: "front", items: [] }];
+  changes.floors[0].openings = [
+    { wallId: "front-left", items: [] },
+    { wallId: "front-right", items: [] },
+    { wallId: "portico-front", items: [] },
+  ];
   const countGroundGlass = svg => [...graphic(svg).matchAll(/<polygon class="elevation-glass" points="([^"]+)"/g)]
     .filter(([, coords]) => coords.split(" ").every(point => Number(point.split(",")[1]) > -villa.floors[1].base)).length;
   const before = specialDrawingSvg(villa, "elevation").svg;

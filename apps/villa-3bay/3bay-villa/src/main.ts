@@ -2508,9 +2508,9 @@ document.addEventListener("click", (event) => {
   );
   if (!el) return;
   if (el.dataset.canvasTool) {
-    if (el.dataset.canvasTool === "select" && !layoutEditing) setLayoutEditing(true);
+    // 画布「选择／平移／测距」不自动进编辑；编辑需点「编辑布局」或墙／门窗等工具。
     planCanvas?.setMode(el.dataset.canvasTool as PlanCanvas["mode"]);
-    if (el.dataset.canvasTool === "select") layoutEditor?.setTool("select");
+    if (el.dataset.canvasTool === "select" && layoutEditing) layoutEditor?.setTool("select");
     return;
   }
   if (el.dataset.editorWallHeight) {
@@ -2728,22 +2728,26 @@ document.addEventListener("click", (event) => {
         : "已关吸附：拖移不再自动对齐",
     );
   }
-  if (el.dataset.editTool && !layoutEditing) setLayoutEditing(true);
-  if (el.dataset.editTool && layoutEditor) {
+  if (el.dataset.editTool) {
+    const next = el.dataset.editTool as "select" | "wall" | "room" | "door" | "furniture";
+    // 仅放置类工具自动进编辑；点「选择」本身不强制进入。
+    if (next !== "select" && !layoutEditing) setLayoutEditing(true);
+    if (!layoutEditor) return;
     planCanvas?.setMode("select");
     suppressPaletteClickUntil = 0;
-    const next = el.dataset.editTool as "select" | "wall" | "room" | "door" | "furniture";
     if (next !== "select") {
       libraryCategory = next;
       libraryGroup = "全部";
       $<HTMLInputElement>("designer-library-search").value = "";
       active("[data-library-group]", b => b.dataset.libraryGroup === "全部");
     }
-    layoutEditor.setTool(next);
-    syncPlanSessionTool();
-    if (next === "wall") toast(planMode === "3d" ? "选择墙体类型后点击或拖入场景放置，端点可在 2D 中调整" : "选择墙体类型后拖入，或在平面图上点两点画水平／竖直分界");
-    syncLayoutPalette();
-    refreshLayoutInspector();
+    if (layoutEditing) {
+      layoutEditor.setTool(next);
+      syncPlanSessionTool();
+      if (next === "wall") toast(planMode === "3d" ? "选择墙体类型后点击或拖入场景放置，端点可在 2D 中调整" : "选择墙体类型后拖入，或在平面图上点两点画水平／竖直分界");
+      syncLayoutPalette();
+      refreshLayoutInspector();
+    }
   }
   if (el.dataset.paletteKind && !layoutEditing) setLayoutEditing(true);
   if (el.dataset.paletteKind && layoutEditor) {

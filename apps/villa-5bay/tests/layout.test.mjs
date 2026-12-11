@@ -11,8 +11,9 @@ test("首版为 22000×11800 的三层联建住宅", () => {
   assert.deepEqual(villa.floors.map(floor => floor.base), [450, 4050, 7350]);
   const ground = villa.floors[0];
   const openings = ground.walls.flatMap(wall => wall.openings);
-  const doors = openings.filter(opening => opening.kind === "entry");
-  assert.deepEqual(doors.map(door => door.label), ["左户正门", "堂屋正门", "右户正门"]);
+  const doors = openings.filter(opening => opening.kind === "entry").map(door => door.label).sort();
+  assert.deepEqual(doors, ["右户正门", "左户正门", "堂屋正门"].sort());
+  assert.ok(openings.filter(o => o.kind === "window").length >= 10, "南北立面应有多扇窗");
   assert.equal(openings.filter(opening => opening.kind === "hall-door").length, 2);
   assert.equal(openings.filter(opening => opening.kind === "stair-door").length, 0);
   assert.equal(ground.rooms.filter(room => room.unit === "shared").length, 1);

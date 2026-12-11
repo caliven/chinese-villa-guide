@@ -7,9 +7,9 @@ import { patchPlanDrawing } from "./plan-dom";
 import { withLoadingOverlay } from "./loading-overlay";
 import { NUDGE_SHIFT_STEP_MM, NUDGE_STEP_MM, PlanSession, type SessionTool } from "../../../packages/plan-editor/src/plan-session.ts";
 
-import { areaM2, escapeHtml, formatMm } from "./units";
+import { escapeHtml, formatMm } from "./units";
 import {
-  defaultDimensions, floorNames, lengthOf, newDraft, openingPoint, parseDimensions, resolveVilla, widthOf,
+  blankDraft, defaultDimensions, firstFloorFootprintAreaM2, floorNames, lengthOf, newDraft, openingPoint, parseDimensions, resolveVilla, widthOf,
   type LayoutDraft, type Point, type Scope, type Unit, type VillaDimensions,
 } from "./layout";
 import { buildFloorModel, scopeBounds } from "./model";
@@ -102,7 +102,7 @@ const multiSelection = new Set<string>();
 let copiedSelection: Entity | undefined;
 let start: Point | null = null;
 let dimensions = defaultDimensions;
-let draft = newDraft();
+let draft = blankDraft();
 let villa = resolveVilla(dimensions, draft);
 const undo: LayoutDraft[] = [];
 const redo: LayoutDraft[] = [];
@@ -178,7 +178,7 @@ function syncInspector() {
   $("designer-room-list").innerHTML = roomListHtml(floor, scope, selected);
   $("designer-plan-stats").innerHTML = `<div><small>本层家具</small><b>${floor.furniture.length}</b></div>
     <div><small>卧室</small><b>${rooms.filter(room => room.bedroom).length}</b></div>`;
-  $("designer-building-area").textContent = `层高 ${floor.height} mm · 首层主体投影 ${areaM2(villa.width, dimensions.depth).toFixed(1)} ㎡`;
+  $("designer-building-area").textContent = `层高 ${floor.height} mm · 首层投影（含中开间外凸） ${firstFloorFootprintAreaM2(dimensions).toFixed(1)} ㎡`;
   $("layout-undo").toggleAttribute("disabled", !editing || undo.length === 0);
   $("layout-redo").toggleAttribute("disabled", !editing || redo.length === 0);
   $("layout-save").toggleAttribute("disabled", !editing || versions.busy);
@@ -197,7 +197,11 @@ function syncLibrary() {
   $("layout-palette-chips").innerHTML = libraryCardsHtml(category, items);
   $("designer-library-count").textContent = String(items.length);
   $("designer-library-empty").hidden = items.length !== 0;
-  $("layout-palette-hint").textContent = category === "wall" ? "点两端绘制，或从素材库拖入" : category === "door" ? "点击墙线或拖入门窗" : "选择模型后点击画布或拖入放置";
+  $("layout-palette-hint").textContent = tool === "select"
+    ? "编辑：⌘S 保存 · Esc 取消／连按两下回「选择」· 右键同取消 · 吸附可关 · Shift 多选 · 方向键微调"
+    : category === "wall" ? "点两端绘制，或从素材库拖入；Esc 取消"
+    : category === "door" ? "点击墙线放置；放完自动回「选择」· Esc 取消"
+    : "选择模型后点击画布或拖入；放完自动回「选择」· Esc 取消";
   selectButtons("edit-tool", tool);
   for (const button of document.querySelectorAll<HTMLElement>("[data-edit-tool][aria-expanded]")) {
     button.setAttribute("aria-expanded", String(button.dataset.editTool === tool));
@@ -205,6 +209,19 @@ function syncLibrary() {
 }
 
 let selectingFromSession = false;
+
+/** 仅切换选中高亮，避免每次点选都整页重生成 SVG（卡顿主因）。 */
+function applySelectionHighlight() {
+  const svg = drawingHost.querySelector("svg");
+  if (!svg) return false;
+  const active = new Set<string>(multiSelection);
+  if (selected) active.add(selected);
+  for (const el of svg.querySelectorAll<SVGElement>("[data-edit]")) {
+    el.classList.toggle("is-selected", active.has(el.dataset.edit ?? ""));
+  }
+  return true;
+}
+
 async function selectEntity(key: string | null, additive = false) {
   if (!additive || !key) multiSelection.clear();
   if (key && additive) {
@@ -217,7 +234,14 @@ async function selectEntity(key: string | null, additive = false) {
   if (planMode === "3d") {
     syncInspector();
     (await floorViewer)?.setSelection(selected);
-  } else if (planVisible() && !special) drawPlan();
+  } else if (planVisible() && !special) {
+    // 编辑态需要手柄／选中框 markup，仍全量重绘；浏览态只改 class。
+    if (editing) drawPlan();
+    else {
+      if (!applySelectionHighlight()) drawPlan();
+      else syncInspector();
+    }
+  }
 }
 
 async function mountViewer(host: string, loading: string, cutaway: boolean) {
@@ -286,7 +310,7 @@ async function refreshSite() {
   $("site-width").textContent = `${formatMm(villa.width)} mm`;
   $("site-depth").textContent = `${formatMm(dimensions.depth)} mm`;
   $("site-rise").textContent = `${formatMm(dimensions.entryRise)} mm`;
-  $("site-area").innerHTML = `${areaM2(villa.width, dimensions.depth).toFixed(1)}<span>m²</span>`;
+  $("site-area").innerHTML = `${firstFloorFootprintAreaM2(dimensions).toFixed(1)}<span>m²</span>`;
   syncAssemblyChrome();
   siteViewer ??= mountViewer("viewport", "site-loading", false);
   const viewer = await siteViewer;
@@ -441,6 +465,14 @@ const inputs = (ids: string[]) => ids.map(id => $<HTMLInputElement>(id));
 const bayInputs = inputs(["bay-1", "bay-2", "bay-3", "bay-4", "bay-5"]);
 const heightInputs = inputs(["height-1", "height-2", "height-3"]);
 const extras = inputs(["depth", "rise", "eave", "crown"]);
+const facadeInputs = inputs([
+  "facade-column-proj",
+  "facade-recess-side",
+  "facade-recess-outer",
+  "facade-column-w",
+  "facade-column-d",
+  "facade-mid-eave",
+]);
 const siteInputs = inputs(siteKeys.map(key => `site-param-${key}`));
 const frontWidthInput = $<HTMLInputElement>("plot-front-width");
 let frontWidthEdited = false;
@@ -505,14 +537,34 @@ function fillDimensions() {
   frontWidthEdited = false;
   const values = [...dimensions.bays, ...dimensions.heights, dimensions.depth, dimensions.entryRise, dimensions.eave, dimensions.crownRise];
   [...bayInputs, ...heightInputs, ...extras].forEach((input, i) => { input.value = String(values[i]); });
+  const f = dimensions.facade;
+  const facadeValues = [f.columnProjection, f.recessSide, f.recessOuter, f.columnWidth, f.columnDepth, f.midEave];
+  facadeInputs.forEach((input, i) => { input.value = String(facadeValues[i]); });
   siteInputs.forEach((input, i) => { input.value = String(dimensions.site[siteKeys[i]]); });
   showSurveyRuns();
 }
 
 function readDimensions() {
   const [depth, entryRise, eave, crownRise] = extras.map(readParamNumber);
-  return parseDimensions({ bays: bayInputs.map(readParamNumber), heights: heightInputs.map(readParamNumber),
-    depth, entryRise, eave, crownRise, site: readSiteInputs() });
+  const [columnProjection, recessSide, recessOuter, columnWidth, columnDepth, midEave] = facadeInputs.map(readParamNumber);
+  return parseDimensions({
+    bays: bayInputs.map(readParamNumber),
+    heights: heightInputs.map(readParamNumber),
+    depth,
+    entryRise,
+    eave,
+    crownRise,
+    facade: {
+      steppedFront: true,
+      columnProjection,
+      recessSide,
+      recessOuter,
+      columnWidth,
+      columnDepth,
+      midEave,
+    },
+    site: readSiteInputs(),
+  });
 }
 
 function update(nextDimensions: VillaDimensions, nextDraft: LayoutDraft, keepSelection = false) {
@@ -530,25 +582,34 @@ function update(nextDimensions: VillaDimensions, nextDraft: LayoutDraft, keepSel
   if (activeTab === "model") void refreshSite();
 }
 
-function edit(action: (change: LayoutChange) => string | null | undefined) {
-  if (versions.busy || !editing || special) return;
+/** 与三开间一致：连按两下 Esc（450ms 内）取消选中并回到「选择」。 */
+const LAYOUT_DOUBLE_ESC_MS = 450;
+let lastLayoutEscAt = 0;
+
+function edit(action: (change: LayoutChange) => string | null | undefined): string | null | undefined | false {
+  if (versions.busy || !editing || special) return false;
   try {
     const change = new LayoutChange(draft, villa, activeFloor, scope);
     const selection = action(change);
-    if (JSON.stringify(change.draft) === JSON.stringify(draft)) return;
+    if (JSON.stringify(change.draft) === JSON.stringify(draft)) return false;
     const previous = draft;
     update(dimensions, change.draft, true);
     undo.push(previous);
     if (undo.length > 60) undo.shift();
     redo.length = 0;
     selected = selection === undefined ? selected : selection;
+    multiSelection.clear();
+    if (selected) multiSelection.add(selected);
+    if (planSession) planSession.selectKey(selected, false, true);
     void refreshFloor();
     versions.tell("户型", "户型已修改，可保存版本。");
+    return selected;
   } catch (error) {
     start = null;
     versions.tellError("户型", error);
     delete $("layout-inspector").dataset.rendered;
     if (planVisible()) drawPlan(); else syncInspector();
+    return false;
   }
 }
 
@@ -756,13 +817,26 @@ function worldPoint(event: MouseEvent): Point | null {
 
 function place(point: Point, other?: Point, shift = false) {
   const [left, right] = scopeBounds(villa, activeFloor, scope);
-  if (point.x < left || point.x > right || point.z < 0 || point.z > dimensions.depth) return;
+  // 一层门厅外凸在 z<0；允许点到凸段墙／地，否则放不了门窗。
+  const frontOut = activeFloor === 0 && dimensions.facade.steppedFront
+    ? Math.max(0, dimensions.facade.columnProjection)
+    : 0;
+  if (point.x < left || point.x > right || point.z < -frontOut || point.z > dimensions.depth) return;
   const useSnap = snap && !shift;
-  if (tool === "wall") {
-    edit(change => change.addWall(point, other ?? point, modelKind as WallRole, useSnap));
-  } else if (tool === "furniture") edit(change => change.addFurniture(point, modelKind as FurnitureKind, useSnap));
-  else if (tool === "door") edit(change => change.addOpening(point, modelKind as OpeningKind));
-  else if (tool === "room") edit(change => change.addRoom(point, modelKind, other));
+  const placing = tool;
+  let result: string | null | undefined | false = false;
+  if (placing === "wall") {
+    result = edit(change => change.addWall(point, other ?? point, modelKind as WallRole, useSnap));
+  } else if (placing === "furniture") {
+    result = edit(change => change.addFurniture(point, modelKind as FurnitureKind, useSnap));
+  } else if (placing === "door") {
+    result = edit(change => change.addOpening(point, modelKind as OpeningKind));
+  } else if (placing === "room") {
+    result = edit(change => change.addRoom(point, modelKind, other));
+  }
+  // 与三开间一致：放置成功后选中新对象并回到「选择」，避免连点墙再叠一门。
+  // edit() 已 refresh，此处勿再全量刷新。
+  if (result !== false && placing !== "select") setTool("select", undefined, { refresh: false });
 }
 
 const duplexPlugin = createDuplexPlugin({
@@ -879,9 +953,19 @@ for (const host of [drawingHost,$("designer-scene-host")]) {
   });
 }
 
-function setTool(next: typeof tool, kind?: string) {
+function setTool(next: typeof tool, kind?: string, opts?: { refresh?: boolean }) {
   if (special) return;
-  if (!editing) setEditing(true);
+  // 纯「选择」不自动进入编辑；墙／门窗／房间／家具或点「编辑布局」才进入。
+  if (!editing) {
+    if (next === "select") {
+      tool = "select";
+      start = null;
+      canvas.setMode("select");
+      syncLibrary();
+      return;
+    }
+    setEditing(true);
+  }
   tool = next;
   start = null;
   planSession?.setTool((next === "select" ? "select" : next) as SessionTool);
@@ -893,6 +977,7 @@ function setTool(next: typeof tool, kind?: string) {
   }
   canvas.setMode("select");
   syncLibrary();
+  if (opts?.refresh === false) return;
   void refreshFloor();
 }
 
@@ -1179,17 +1264,61 @@ $("designer-walk-start").addEventListener("click", async () => {
   if (!on) versions.tell("户型","当前位置没有可漫游的地面，请选择房间后重试。",true);
 });
 
+function cancelLayoutDraft() {
+  planSession?.cancelWallDraft();
+  if (start) { start = null; drawPlan(); }
+}
+
+function returnLayoutToSelect(clearSelection: boolean) {
+  cancelLayoutDraft();
+  if (clearSelection) void selectEntity(null);
+  if (!editing) return;
+  if (tool !== "select") setTool("select", undefined, { refresh: false });
+  else syncLibrary();
+}
+
+document.addEventListener("contextmenu", event => {
+  const target = event.target as Element | null;
+  if (!target?.closest("#plan-drawing, #designer-scene-host")) return;
+  if (!editing || special || activeTab !== "floor") return;
+  event.preventDefault();
+  returnLayoutToSelect(true);
+  lastLayoutEscAt = performance.now();
+  versions.tell("户型", "已取消并回到选择工具。");
+});
+
 document.addEventListener("keydown", event => {
   if (activeTab !== "floor" || (event.target as Element).closest("input,select,textarea,[contenteditable]")) return;
   if (event.key === "Escape") {
+    event.preventDefault();
     if (!$("designer-walk-intro").hidden) { $("designer-walk-intro").hidden = true; return; }
-    if (planSession?.tool === "wall") { planSession.cancelWallDraft(); return; }
-    if (start) { start = null; drawPlan(); }
-    else if (selected) void selectEntity(null);
+    if (!document.getElementById("params-float")?.hidden) {
+      setParamsPanelOpen(false);
+      return;
+    }
+    if (!editing || special) return;
+    cancelLayoutDraft();
+    const now = performance.now();
+    const doubleEsc = now - lastLayoutEscAt <= LAYOUT_DOUBLE_ESC_MS;
+    lastLayoutEscAt = now;
+    // 连按两下 Esc：取消选中并回「选择」（对齐三开间）。
+    if (doubleEsc) {
+      returnLayoutToSelect(true);
+      return;
+    }
+    if (selected || multiSelection.size) {
+      void selectEntity(null);
+      return;
+    }
+    // 无选中时 Esc 取消当前放置工具。
+    if (tool !== "select") setTool("select", undefined, { refresh: false });
     return;
   }
   if (special) return;
-  if (event.key === "Delete" || event.key === "Backspace") removeSelection();
+  if (event.key === "Delete" || event.key === "Backspace") {
+    event.preventDefault();
+    removeSelection();
+  }
   if ((event.ctrlKey || event.metaKey) && editing && event.key.toLowerCase() === "c") {
     const item = findEntity(villa,activeFloor,selected);
     if (item && item.type !== "stair" && canRemove(item)) {
@@ -1201,7 +1330,10 @@ document.addEventListener("keydown", event => {
     event.preventDefault();
     const value = copiedSelection;
     const item = value.type === "opening" ? findEntity(villa,activeFloor,`opening:${value.item.id}`) : value;
-    if (item) edit(change => change.duplicate(item));
+    if (item) {
+      const key = edit(change => change.duplicate(item));
+      if (key !== false) setTool("select", undefined, { refresh: false });
+    }
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && editing) {
     event.preventDefault();
@@ -1212,7 +1344,21 @@ document.addEventListener("keydown", event => {
     if (event.key.toLowerCase() === "s") $("layout-save").click(); else historyStep(redo,undo);
   }
   if (!event.ctrlKey && !event.metaKey && planVisible() && ["v","h","m"].includes(event.key.toLowerCase())) {
-    canvas.setMode(({v:"select",h:"pan",m:"measure"} as const)[event.key.toLowerCase() as "v"|"h"|"m"]);
+    event.preventDefault();
+    const mode = ({v:"select",h:"pan",m:"measure"} as const)[event.key.toLowerCase() as "v"|"h"|"m"];
+    canvas.setMode(mode);
+    // V：画布选择模式 + 布局工具回「选择」（对齐三开间）。
+    if (mode === "select" && editing) setTool("select", undefined, { refresh: false });
+  }
+  if (!event.ctrlKey && !event.metaKey && editing && event.key.toLowerCase() === "r") {
+    const item = findEntity(villa, activeFloor, selected);
+    if (item?.type === "furniture") {
+      event.preventDefault();
+      edit(change => {
+        change.update(item, { angle: String((item.item.rotation ?? 0) * 180 / Math.PI + (event.shiftKey ? -90 : 90)) });
+        return selected;
+      });
+    }
   }
   const movement = ({ ArrowLeft:{x:-1,z:0}, ArrowRight:{x:1,z:0}, ArrowUp:{x:0,z:1}, ArrowDown:{x:0,z:-1} } as Record<string,Point>)[event.key];
   if (movement && selected && editing && planVisible()) {

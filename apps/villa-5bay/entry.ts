@@ -1,7 +1,8 @@
 /**
  * 五开间别墅插件入口。
- * - 默认 preferHostPages：宿主页跑场地／户型／原始资料。
- * - ?mount=1 全程整包（完整检查器／版本存盘）。
+ * - 默认整包 mount（视角／检查器／户型编辑与独立站一致）。
+ * - ?hostPages=1 精简宿主页（相机姿态与户型壳未迁完，日常勿用）。
+ * - ?mount=1 与默认等价。
  */
 import type { VillaMountHandle, VillaPlugin } from "../../packages/villa-shell/src/plugin.ts";
 import {
@@ -12,11 +13,6 @@ import {
 
 /** 对外资源前缀保持历史 URL，避免打断书签与存盘接口。 */
 export const duplexAssetBase = "/villa-5bay/";
-
-function wantFullMount() {
-  const q = new URLSearchParams(location.search);
-  return q.get("mount") === "1" || q.get("hostPages") === "0";
-}
 
 export function createDuplexHostPlugin(): VillaPlugin {
   return {
@@ -42,7 +38,7 @@ export function createDuplexHostPlugin(): VillaPlugin {
   };
 }
 
-/** 默认产品路径：宿主页；保留 mount 供 ?mount=1 与必要时回退。 */
+/** 精简宿主页；保留 mount 供切页回退。 */
 export async function createDuplexHostPagesPlugin(): Promise<VillaPlugin> {
   const {
     buildDuplexShellSite,
@@ -70,10 +66,12 @@ export async function createDuplexHostPagesPlugin(): Promise<VillaPlugin> {
   };
 }
 
-/** 按 URL 选择默认宿主页或全程整包。 */
+/** 默认全程整包；`?hostPages=1` 才走精简宿主页。 */
 export async function createDuplexDefaultPlugin(): Promise<VillaPlugin> {
-  if (wantFullMount()) return createDuplexHostPlugin();
-  return createDuplexHostPagesPlugin();
+  if (new URLSearchParams(location.search).get("hostPages") === "1") {
+    return createDuplexHostPagesPlugin();
+  }
+  return createDuplexHostPlugin();
 }
 
 export type { VillaMountHandle };

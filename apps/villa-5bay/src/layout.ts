@@ -1,9 +1,16 @@
 import { defaultSite, parseSite, type SiteSettings } from "./site-settings.ts";
+import {
+  defaultFacadeAppearance,
+  parseFacadeAppearance,
+  type FacadeAppearance,
+} from "./facade-appearance.ts";
 
 import { FURNITURE_KINDS } from "./furniture-catalog.ts";
 import type { Furniture } from "./furniture.ts";
 import { OPENING_KINDS, type OpeningKind as EditorOpeningKind } from "./openings.ts";
 import { isRailingStyle, type RailingStyle } from "./railing-options.ts";
+
+export type { FacadeAppearance };
 
 export type Point = { x: number; z: number };
 export type Rect = { x0: number; x1: number; z0: number; z1: number };
@@ -21,11 +28,13 @@ export interface VillaDimensions {
   entryRise: number;
   eave: number;
   crownRise: number;
+  facade: FacadeAppearance;
   site: SiteSettings;
 }
 export const defaultDimensions: VillaDimensions = {
   bays: [4200, 4200, 5200, 4200, 4200], depth: 11800, heights: [3600, 3300, 3300],
   entryRise: 450, eave: 780, crownRise: 1050,
+  facade: { ...defaultFacadeAppearance },
   site: defaultSite,
 };
 export const floorNames = ["一层", "二层", "三层"] as const;
@@ -35,6 +44,38 @@ export const wallThickness = 240;
 export const partitionThickness = 120;
 export const terraceDepth = 2200;
 export const widthOf = (d: VillaDimensions) => d.bays.reduce((sum, width) => sum + width, 0);
+
+/**
+ * 中开间外凸门厅（一～三层同宽同进深）：进深为 facade.columnProjection，**不计入** dimensions.depth（11800）。
+ * 主体仍为 z=0…depth；凸段为 z=−projection…0。
+ * 面宽＝正中开间（第 3 开间＝edges[2]…edges[3]）；bayEdges 以总宽中线为 0，
+ * 左右对称时凸段中线必为 x=0（别墅正中）。
+ * 四柱中：中两柱贴凸段左右角（外伸 columnProjection）；
+ * 最外两柱独立、相对中开间内退 recessSide（默认外伸 1500）。
+ */
+export function centerBayPortico(d: VillaDimensions) {
+  const edges = bayEdges(d);
+  const projection = d.facade.steppedFront ? Math.max(0, d.facade.columnProjection) : 0;
+  // 取中开间面宽，再贴齐总宽中线，确保凸段始终在别墅正中。
+  const width = edges[3] - edges[2];
+  const x0 = -width / 2;
+  const x1 = width / 2;
+  return {
+    x0,
+    x1,
+    width,
+    projection,
+    zFront: -projection,
+    zWall: 0,
+  };
+}
+
+/** 首层投影面积＝主体矩形＋中开间外凸（外凸另计）。 */
+export function firstFloorFootprintAreaM2(d: VillaDimensions) {
+  const main = (widthOf(d) * d.depth) / 1_000_000;
+  const porch = centerBayPortico(d);
+  return main + (porch.width * porch.projection) / 1_000_000;
+}
 
 export type OpeningKind = "entry" | "hall-door" | "stair-door" | "room-door" | "terrace-door" | EditorOpeningKind;
 const openingKinds: readonly string[] = ["entry", "hall-door", "stair-door", "room-door", "terrace-door", ...OPENING_KINDS];
@@ -90,11 +131,21 @@ export function parseDimensions(value: unknown): VillaDimensions {
     || !mm(entryRise, 0, 1200) || !mm(eave, 250, 1200) || !mm(crownRise, 350, 1500)) {
     throw new Error("请检查层高（2800–4200）、首层抬高（0–1200）、出檐（250–1200）和官帽抬高（350–1500）。");
   }
-  return { bays: [...bays] as Bays, depth, heights: [...heights] as Triple<number>, entryRise, eave, crownRise, site: parseSite(value.site) };
+  return {
+    bays: [...bays] as Bays,
+    depth,
+    heights: [...heights] as Triple<number>,
+    entryRise,
+    eave,
+    crownRise,
+    facade: parseFacadeAppearance(value.facade),
+    site: parseSite(value.site),
+  };
 }
 
 function validPoint(value: unknown): value is Point {
-  return record(value) && mm(value.x, -11000, 11000) && mm(value.z, 0, 11800);
+  // z 允许负值：一层中开间门厅外凸（凸字另计）落在 z<0。
+  return record(value) && mm(value.x, -11000, 11000) && mm(value.z, -4000, 17000);
 }
 function partitionSegment(value: unknown): value is Partition {
   return record(value) && validPoint(value.a) && validPoint(value.b)
@@ -106,7 +157,7 @@ const validId = (value: unknown): value is string => typeof value === "string" &
 const validLabel = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 80;
 const validRect = (value: unknown): value is Rect => record(value)
   && mm(value.x0, -11000, 11000) && mm(value.x1, value.x0 + 100, 11000)
-  && mm(value.z0, 0, 11800) && mm(value.z1, value.z0 + 100, 11800);
+  && mm(value.z0, -4000, 17000) && mm(value.z1, value.z0 + 100, 17000);
 const validOptional = <T,>(value: unknown, guard: (value: unknown) => value is T) => value === undefined || guard(value);
 const validOutline = (value: unknown): value is Point[] => Array.isArray(value) && value.length >= 4 && value.length <= 240
   && value.every(validPoint)
@@ -215,6 +266,103 @@ const door = (along: number, label: string, kind: OpeningKind = "room-door", wid
 const window = (along: number, width = 2050, bottom = 850): RawOpening =>
   ({ along, kind: "window", label: "窗", width, bottom, height: 1550 });
 
+/** 各开间中线 X（北／南外墙对位开窗用）。 */
+export function bayCenterXs(d: VillaDimensions) {
+  const edges = bayEdges(d);
+  return edges.slice(0, -1).map((x0, i) => (x0 + edges[i + 1]) / 2);
+}
+
+/**
+ * 在南北向外墙（水平墙）按开间中线布置窗户；仅落在该墙段内的开间开洞。
+ * 侧墙／凸段左右墙不处理。
+ */
+export function applyBayWindowsOnNSWall(wall: Wall, bayMids: readonly number[], opts?: {
+  width?: number; bottom?: number; height?: number;
+}) {
+  if (Math.abs(wall.a.z - wall.b.z) > 0.5) return;
+  const width = opts?.width ?? 1800;
+  const bottom = opts?.bottom ?? 850;
+  const height = opts?.height ?? 1550;
+  const half = width / 2;
+  const xLo = Math.min(wall.a.x, wall.b.x);
+  const xHi = Math.max(wall.a.x, wall.b.x);
+  const z = wall.a.z;
+  const openings: Opening[] = [];
+  for (const [i, mid] of bayMids.entries()) {
+    if (mid - half < xLo + 100 || mid + half > xHi - 100) continue;
+    openings.push({
+      id: `${wall.id}/w${i}`,
+      kind: "window",
+      label: `窗·开间${i + 1}`,
+      width,
+      bottom,
+      height,
+      at: Math.round(lengthOf(wall.a, { x: mid, z })),
+    });
+  }
+  wall.openings = openings.sort((a, b) => a.at - b.at);
+}
+
+/** 空白底图北立面：一边一户入户门；中开间大门／二层高大窗；两翼二层阳台门。 */
+function applyBlankNorthFacade(walls: Wall[], bayMids: readonly number[], index: number) {
+  const atOn = (wall: Wall, x: number) => Math.round(lengthOf(wall.a, { x, z: wall.a.z }));
+  const put = (id: string, openings: Opening[]) => {
+    const wall = walls.find(w => w.id === id);
+    if (wall) wall.openings = openings.sort((a, b) => a.at - b.at);
+  };
+  const left = walls.find(w => w.id === "front-left");
+  const right = walls.find(w => w.id === "front-right");
+  const portico = walls.find(w => w.id === "portico-front");
+  const front = walls.find(w => w.id === "front");
+  if (index === 0) {
+    // 一层：尽端窗＋左右户入户门；中开间加大堂屋正门。
+    if (left) {
+      put("front-left", [
+        { id: "front-left/w0", kind: "window", label: "窗·开间1", width: 1800, bottom: 900, height: 1600, at: atOn(left, bayMids[0]) },
+        { id: "front-left/d0", kind: "entry", label: "左户正门", width: 1800, bottom: 0, height: 2600, at: atOn(left, bayMids[1]) },
+      ]);
+    }
+    if (right) {
+      put("front-right", [
+        { id: "front-right/d0", kind: "entry", label: "右户正门", width: 1800, bottom: 0, height: 2600, at: atOn(right, bayMids[3]) },
+        { id: "front-right/w0", kind: "window", label: "窗·开间5", width: 1800, bottom: 900, height: 1600, at: atOn(right, bayMids[4]) },
+      ]);
+    }
+    if (portico) {
+      put("portico-front", [
+        { id: "portico-front/0", kind: "entry", label: "堂屋正门", width: 2800, bottom: 0, height: 2800, at: atOn(portico, 0) },
+      ]);
+    }
+    if (front) {
+      applyBayWindowsOnNSWall(front, bayMids, { width: 1800, bottom: 900, height: 1600 });
+    }
+    return;
+  }
+  // 二／三层：中开间高大窗；次开间阳台门；尽端窗。
+  const tallH = index === 1 ? 2400 : 2000;
+  const tallBottom = index === 1 ? 100 : 400;
+  if (portico) {
+    put("portico-front", [
+      { id: "portico-front/w0", kind: "window", label: "窗·开间3", width: 2600, bottom: tallBottom, height: tallH, at: atOn(portico, 0) },
+    ]);
+  }
+  if (left) {
+    put("front-left", [
+      { id: "front-left/w0", kind: "window", label: "窗·开间1", width: 1800, bottom: 850, height: 1550, at: atOn(left, bayMids[0]) },
+      { id: "front-left/t0", kind: "terrace-door", label: "阳台门·开间2", width: 2000, bottom: 0, height: 2250, at: atOn(left, bayMids[1]) },
+    ]);
+  }
+  if (right) {
+    put("front-right", [
+      { id: "front-right/t0", kind: "terrace-door", label: "阳台门·开间4", width: 2000, bottom: 0, height: 2250, at: atOn(right, bayMids[3]) },
+      { id: "front-right/w0", kind: "window", label: "窗·开间5", width: 1800, bottom: 850, height: 1550, at: atOn(right, bayMids[4]) },
+    ]);
+  }
+  if (front) {
+    applyBayWindowsOnNSWall(front, bayMids, { width: 1800, bottom: tallBottom, height: tallH });
+  }
+}
+
 export function resolveVilla(input: VillaDimensions, draft: LayoutDraft): Villa {
   const dimensions = parseDimensions(input);
   const clean = parseLayout(draft);
@@ -234,6 +382,82 @@ export function resolveVilla(input: VillaDimensions, draft: LayoutDraft): Villa 
   });
   let base = dimensions.entryRise;
   const floors = dimensions.heights.map((height, index): Floor => {
+    // 空白底图：外墙实墙；南北五开间默认各一扇窗；无房间／楼梯／中轴隔墙。
+    // 中开间外凸（凸字）一～三层贯通：外凸进深另计，不含在 dimensions.depth 内。
+    if (clean.blank) {
+      const half = width / 2;
+      const depth = dimensions.depth;
+      const porch = centerBayPortico(dimensions);
+      const bayMids = bayCenterXs(dimensions);
+      const shell = (id: string, ax: number, az: number, bx: number, bz: number): Wall => ({
+        id, a: { x: ax, z: az }, b: { x: bx, z: bz },
+        openings: [], exterior: true, editable: false, fixed: true,
+      });
+      const walls: Wall[] = porch.projection > 0
+        ? [
+          shell("front-left", -half, 0, porch.x0, 0),
+          shell("front-right", porch.x1, 0, half, 0),
+          shell("portico-front", porch.x0, porch.zFront, porch.x1, porch.zFront),
+          shell("portico-left", porch.x0, porch.zFront, porch.x0, 0),
+          shell("portico-right", porch.x1, porch.zFront, porch.x1, 0),
+          shell("rear", half, depth, -half, depth),
+          shell("left-side", -half, 0, -half, depth),
+          shell("right-side", half, 0, half, depth),
+        ]
+        : [
+          shell("front", -half, 0, half, 0),
+          shell("rear", half, depth, -half, depth),
+          shell("left-side", -half, 0, -half, depth),
+          shell("right-side", half, 0, half, depth),
+        ];
+      // 南墙：五开间各一窗。北立面按层：一层左右户入户门＋中门；二层中高大窗、两翼阳台门。
+      for (const wall of walls) {
+        if (wall.id === "rear") {
+          applyBayWindowsOnNSWall(wall, bayMids, {
+            width: 1800, bottom: index === 0 ? 900 : 850, height: index === 0 ? 1600 : 1550,
+          });
+        }
+      }
+      applyBlankNorthFacade(walls, bayMids, index);
+      const edits = clean.floors[index];
+      if (edits.removedWalls.length) throw new Error("空白底图外墙不可删除。");
+      const retainedWalls = [...walls];
+      const openingOverrides = new Map(edits.openings?.map(entry => [entry.wallId, entry.items]));
+      for (const wall of retainedWalls) {
+        const override = openingOverrides.get(wall.id);
+        if (override) {
+          const span = lengthOf(wall.a, wall.b);
+          wall.openings = override.map(({ fraction, ...item }) => ({ ...item, at: Math.round(fraction * span) }))
+            .sort((a, b) => a.at - b.at);
+          openingOverrides.delete(wall.id);
+        }
+      }
+      for (const [i, partition] of edits.partitions.entries()) {
+        const a = position(partition.a);
+        const b = position(partition.b);
+        const id = partition.id ?? `added-${i}`;
+        if (retainedWalls.some(wall => wall.id === id)) throw new Error("隔墙编号重复。");
+        retainedWalls.push({ ...partition, id, a, b, exterior: false, openings: [], editable: true });
+      }
+      if (openingOverrides.size) throw new Error("户型稿有找不到宿主墙的门窗。");
+      const rooms = (edits.rooms ?? []).map(room => ({
+        ...room,
+        rect: mapRect(room.rect.x0, room.rect.x1, room.rect.z0, room.rect.z1),
+        ...(room.outline ? { outline: room.outline.map(position) } : {}),
+      }));
+      const furniture = (edits.furniture ?? []).map(item => ({ ...item, ...position(item) }));
+      const result: Floor = {
+        base,
+        height,
+        walls: retainedWalls,
+        rooms,
+        furniture,
+        stairs: [],
+        stairVoids: [],
+      };
+      base += height;
+      return result;
+    }
     const walls: Wall[] = [];
     const rooms: Room[] = [];
     const makeWall = (id: string, ax: number, az: number, bx: number, bz: number, openings: RawOpening[],
@@ -247,27 +471,89 @@ export function resolveVilla(input: VillaDimensions, draft: LayoutDraft): Villa 
       }).sort((a, b) => a.at - b.at);
       const fixed = exterior || id === "party" || id === "stair-party" || id === "hall-rear"
         || /-(hall|stair-outer)$/.test(id);
-      if (!clean.blank || fixed) walls.push({ id, a, b,
+      walls.push({ id, a, b,
         openings: resolved.map((opening, i) => ({ ...opening, id: `${id}/${i}` })), exterior, unit,
         editable: editable || !fixed, fixed });
 
     };
     const sideOuter = index === 2 ? terraceDepth : 0;
-    if (index === 0) {
-      makeWall("front", -11000, 0, 11000, 0, [
-        window(-8900), door(-4700, "左户正门", "entry", 1550, 2600),
-        door(0, "堂屋正门", "entry", 2300, 2700), door(4700, "右户正门", "entry", 1550, 2600), window(8900),
+    const porch = centerBayPortico(dimensions);
+    // makeWall 的 along 走 position()，须用默认参考系开间中线，勿用目标 bayMids。
+    const refMids = bayCenterXs(defaultDimensions);
+    // 北墙：中开间凸字一～三层贯通；两翼前墙仍在 z=0。最外两门厅柱独立不贴墙。
+    const wing = index === 2 ? 6800 : 11000;
+    if (porch.projection > 0) {
+      const wingOpenings = (sign: 1 | -1): RawOpening[] => {
+        if (index === 0) {
+          // 一边一户：尽端窗＋该户入户门（非落地窗）。
+          return sign < 0
+            ? [window(refMids[0], 1800), door(refMids[1], "左户正门", "entry", 1800, 2600)]
+            : [door(refMids[3], "右户正门", "entry", 1800, 2600), window(refMids[4], 1800)];
+        }
+        if (index === 1) {
+          // 二层：尽端窗＋次开间阳台门。
+          return sign < 0
+            ? [window(refMids[0], 1800, 850), door(refMids[1], "阳台门·开间2", "terrace-door", 2000, 2250)]
+            : [door(refMids[3], "阳台门·开间4", "terrace-door", 2000, 2250), window(refMids[4], 1800, 850)];
+        }
+        const mids = refMids.filter(x => Math.sign(x || 1) === sign && Math.abs(x) <= wing - 900 && Math.abs(x) > 2600);
+        return mids.map(x => window(x, 1800, 670));
+      };
+      if (wing > 2600) {
+        makeWall("front-left", -wing, 0, -2600, 0, wingOpenings(-1), true);
+        makeWall("front-right", 2600, 0, wing, 0, wingOpenings(1), true);
+      }
+      const span = porch.width;
+      const centerOpenings: Opening[] = index === 0
+        ? [
+          { id: "portico-front/0", kind: "entry", label: "堂屋正门", width: 2800, bottom: 0, height: 2800, at: Math.round(span / 2) },
+        ]
+        : [{
+          id: "portico-front/w0", kind: "window", label: "窗·开间3",
+          width: index === 1 ? 2600 : 2000,
+          bottom: index === 1 ? 100 : 400,
+          height: index === 1 ? 2400 : 2000,
+          at: Math.round(span / 2),
+        }];
+      walls.push({
+        id: "portico-front",
+        a: { x: porch.x0, z: porch.zFront },
+        b: { x: porch.x1, z: porch.zFront },
+        openings: centerOpenings,
+        exterior: true, editable: false, fixed: true,
+      });
+      walls.push({
+        id: "portico-left",
+        a: { x: porch.x0, z: porch.zFront },
+        b: { x: porch.x0, z: 0 },
+        openings: [], exterior: true, editable: false, fixed: true,
+      });
+      walls.push({
+        id: "portico-right",
+        a: { x: porch.x1, z: porch.zFront },
+        b: { x: porch.x1, z: 0 },
+        openings: [], exterior: true, editable: false, fixed: true,
+      });
+    } else if (index === 0) {
+      makeWall("front-center", -2600, 0, 2600, 0, [
+        window(-1400, 1100, 1100),
+        door(0, "堂屋正门", "entry", 2300, 2700),
+        window(1400, 1100, 1100),
+      ], true);
+      makeWall("front-left", -11000, 0, -2600, 0, [
+        window(refMids[0], 1800), window(-6400, 1000), door(-4700, "左户正门", "entry", 1550, 2600),
+      ], true);
+      makeWall("front-right", 2600, 0, 11000, 0, [
+        door(4700, "右户正门", "entry", 1550, 2600), window(6400, 1000), window(refMids[4], 1800),
       ], true);
     } else {
-      const front = index === 1 ? 11000 : 6800;
-      makeWall("front", -front, 0, front, 0, [
-        ...(index === 1 ? [window(-8900)] : []), window(-4700, 2180, 670),
-        window(-1200, 1550, 670), window(1200, 1550, 670), window(4700, 2180, 670),
-        ...(index === 1 ? [window(8900)] : []),
-      ], true);
-      makeWall("party", 0, 0, 0, 11800, []);
+      const mids = refMids.filter(x => Math.abs(x) <= wing - 900);
+      makeWall("front", -wing, 0, wing, 0,
+        mids.map(x => window(x, Math.abs(x) < 2600 ? 1550 : 1800, 670)), true);
     }
-    makeWall("rear", 11000, 11800, -11000, 11800, [-8900, -4700, -1200, 1200, 4700, 8900].map(x => window(x, 1460)), true);
+    if (index > 0) makeWall("party", 0, 0, 0, 11800, []);
+    // 南墙：五开间各一窗，对位开间中线（参考系 along，经 position 映射）。
+    makeWall("rear", 11000, 11800, -11000, 11800, refMids.map(x => window(x, 1600)), true);
     if (index === 0) {
       // 堂屋到楼梯南墙为止；北墙实墙隔楼梯，不开门。
       rooms.push({ id: "shared-hall", label: "共用堂屋", unit: "shared", rect: mapRect(-2500, 2500, 400, 7700) });

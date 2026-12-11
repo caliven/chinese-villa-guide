@@ -89,7 +89,7 @@ async function mountActive(schemeId: string, tab: ProductTabId) {
     installDimensionsPanelHtml(plugin.dimensionsPanelHtml());
   }
 
-  // 三开间默认整包；五开间默认宿主页。?mount=1／hostPages=0 强制整包；?hostPages=1 强制宿主页
+  // 三／五开间默认整包；?mount=1／hostPages=0 强制整包；?hostPages=1 强制宿主页
   if (!forceFullMount() && shouldUseHostPages(plugin, forceHostPages())) {
     activeHandle = await mountHostDrivenPlugin(mountEl, plugin, {
       tab,

@@ -7,7 +7,7 @@
 | 深链 | `?scheme=villa-3bay\|villa-5bay\|stub-demo`（旧 `anhua-main`／`duplex` 自动映射）+ `?tab=<ProductTabId>` |
 | 方案表 | `src/schemes.ts`（与各包 `entry.ts` meta 同步） |
 | 中间件 | `vite-plugin-unified.ts`：`/villa-3bay/`、`/villa-5bay/`、实景／旧日照及旧 URL 别名、存盘 |
-| 默认渲染 | 三开间整包 mount；五开间精简宿主页；`?mount=1` 强制整包，`?hostPages=1` 强制宿主页 |
+| 默认渲染 | 三／五开间整包 mount；`?hostPages=1` 强制精简宿主页（日常勿用） |
 
 页签显隐由 `packages/villa-shell` capabilities 决定。三开间包内部「设计沟通」仍用 `design`；入口已做 `review`↔`design` 映射。
 

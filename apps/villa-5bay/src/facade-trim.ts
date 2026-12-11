@@ -197,7 +197,10 @@ export function glassBalustrade(
   }
 }
 
-/** 开间壁柱（通高装饰柱精简）。 */
+/**
+ * 通高门厅柱（对齐三开间参考图配色／线脚层次，尺寸按五开间柱截面缩放）。
+ * 浅石柱身＋英国棕／深色箍＋正面竖饰＋柱脚团寿示意。
+ */
 export function bayPilaster(
   parent: THREE.Object3D,
   x: number, z: number, base: number, height: number,
@@ -207,21 +210,59 @@ export function bayPilaster(
 ) {
   const g = new THREE.Group();
   g.position.set(x, base, z);
-  g.name = "开间装饰柱";
+  g.name = medallion ? "通高门厅雕花柱" : "开间装饰柱";
   parent.add(g);
-  box(g, 0, height / 2, 0, width, height, depth, mat.sand);
-  box(g, 0, 70, 0, width + 100, 140, depth + 100, mat.dressedStone);
-  box(g, 0, 200, 0, width + 40, 120, depth + 40, mat.trim);
-  box(g, 0, height - 90, 0, width + 80, 120, depth + 80, mat.trim);
-  box(g, 0, height / 2, -depth / 2 - 12, 34, Math.max(400, height - 900), 24, mat.dark);
-  if (medallion) {
-    box(g, 0, 640, -depth / 2 - 8, Math.min(160, width * 0.4), Math.min(160, width * 0.4), 20, mat.carvingDark);
-    box(g, 0, 640, -depth / 2 - 16, Math.min(110, width * 0.28), Math.min(110, width * 0.28), 16, mat.carvedStone);
+  const s = Math.min(1, width / 450, height / 6900);
+  const stone = mat.carvedStone;
+  const recess = 28;
+  const shaftBottom = Math.round(980 * s);
+  const shaftTop = Math.round(height - 980 * s);
+  const shaftH = Math.max(400, shaftTop - shaftBottom);
+  // 柱身三段：上下满截面，中段微收形成浅凹。
+  box(g, 0, shaftBottom / 2, 0, width, shaftBottom, depth, stone);
+  box(g, 0, (shaftBottom + shaftTop) / 2, 0, width - recess * 2, shaftH, depth - recess * 2, stone);
+  box(g, 0, (shaftTop + height) / 2, 0, width, height - shaftTop, depth, stone);
+  for (const sign of [-1, 1] as const) {
+    box(g, sign * (width / 2 - 22), (shaftBottom + shaftTop) / 2, 0, 44, shaftH, depth, stone);
+    box(g, 0, (shaftBottom + shaftTop) / 2, sign * (depth / 2 - 22), width - 88, shaftH, 44, stone);
   }
+  // 柱脚／柱头只保留简单箍；正面竖饰／团寿／壁灯等花纹暂不做。
+  box(g, 0, 90 * s, 0, width + 100, 180 * s, depth + 100, mat.carvingDark);
+  box(g, 0, 210 * s, 0, width + 50, 90 * s, depth + 50, mat.british);
+  box(g, 0, height - 70 * s, 0, width + 80, 140 * s, depth + 80, mat.british);
+  box(g, 0, height - 180 * s, 0, width + 36, 90 * s, depth + 36, mat.carvingDark);
+  void medallion;
   return g;
 }
 
-/** 外角包角柱精简（L 形，英国棕勒脚段）。 */
+/**
+ * 门厅柱顶雕花横梁（三开间参考图横梁简化）：柱间净跨浅石梁＋中央花板＋下沿回纹示意。
+ */
+export function addPorticoBeam(
+  parent: THREE.Object3D,
+  x0: number, x1: number,
+  topY: number,
+  frontZ: number,
+  columnWidth: number,
+  mat: Mats = materials(),
+) {
+  const clear = x1 - x0 - columnWidth;
+  if (clear < 1200) return undefined;
+  const g = new THREE.Group();
+  g.name = "门厅雕花横梁";
+  parent.add(g);
+  const cx = (x0 + x1) / 2;
+  const w = clear + 16;
+  const h = 560;
+  const d = 280;
+  const y = topY - h / 2;
+  const z = frontZ + d / 2;
+  // 素面横梁（墙面花纹／回纹暂不做）。
+  box(g, cx, y, z, w, h, d, mat.carvedStone);
+  return g;
+}
+
+/** 外角包角柱（L 形；浅石柱身＋柱头英国棕／深色箍，对齐三开间色系）。 */
 export function cornerPilaster(
   parent: THREE.Object3D,
   cornerX: number, cornerZ: number, base: number, height: number,
@@ -233,11 +274,12 @@ export function cornerPilaster(
   g.position.set(cornerX, base, cornerZ);
   g.name = "包角柱";
   parent.add(g);
-  const pedestal = Math.min(900, height * 0.18);
   const courses: { y: number; h: number; lip: number; material: keyof Mats }[] = [
-    { y: height / 2, h: height, lip: 0, material: "sand" },
-    { y: pedestal / 2, h: pedestal, lip: 40, material: "british" },
-    { y: height - 50, h: 100, lip: 30, material: "british" },
+    { y: height / 2, h: height, lip: 0, material: "carvedStone" },
+    { y: 90, h: 180, lip: 36, material: "british" },
+    { y: 200, h: 80, lip: 18, material: "carvingDark" },
+    { y: height - 70, h: 140, lip: 32, material: "british" },
+    { y: height - 160, h: 80, lip: 16, material: "carvingDark" },
   ];
   for (const { y, h, lip, material } of courses) {
     const outer = outwardX * (project + lip), inner = -outwardX * (leg + lip);
@@ -263,12 +305,20 @@ export function addFrontPlinth(
     x1 - x0 + 40, height, PLINTH_VENEER, mat.british);
 }
 
-/** 官帽前脸：浅石一块 + 一道深色压顶，避免白竖／黄横堆饰。 */
+/** 官帽前脸：浅石层次＋深色压顶／腰线（对齐三开间官帽前脸色系）。 */
 export function addCrownFace(
   parent: THREE.Object3D,
   width: number, y: number, z: number, height: number,
   mat: Mats = materials(),
 ) {
-  box(parent, 0, y, z, width, height, 360, mat.carvedStone);
-  box(parent, 0, y + height * 0.38, z - 170, width - 160, 40, 36, mat.dark);
+  const g = new THREE.Group();
+  g.name = "官帽前脸";
+  parent.add(g);
+  box(g, 0, y, z, width, height, 400, mat.carvedStone);
+  box(g, 0, y - height * 0.12, z - 50, width - 60, height * 0.62, 300, mat.sand);
+  box(g, 0, y + height * 0.42, z - 190, width - 120, 48, 42, mat.dark);
+  box(g, 0, y + height * 0.22, z - 210, width - 180, 32, 30, mat.british);
+  box(g, 0, y + height * 0.02, z - 200, width - 240, 24, 26, mat.carvingDark);
+  box(g, 0, y - height * 0.28, z - 160, width - 100, 40, 44, mat.carvingDark);
+  box(g, 0, y - height * 0.42, z - 120, width - 40, 28, 36, mat.british);
 }

@@ -15,7 +15,8 @@ export interface WindowDesign {
   frames: WindowFrame[];
   windows: WindowSash[];
 }
-export const windowProfiles = { outer: 60, mullion: 80, sash: 37, joint: 3, bead: 12, frameDepth: 77, sashDepth: 87, glassDepth: 24 } as const;
+/** 正立面观感优先：外框／竖梃略加粗，便于读出参考图深色分格。 */
+export const windowProfiles = { outer: 72, mullion: 92, sash: 40, joint: 3, bead: 12, frameDepth: 77, sashDepth: 87, glassDepth: 24 } as const;
 
 /** 以洞口左下角为原点；完整窗先排格，剖切仅在渲染时裁剪。 */
 export function windowDesign(width: number, height: number, mode: WindowMode = "standard", outer: number = windowProfiles.outer): WindowDesign {

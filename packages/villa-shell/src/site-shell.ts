@@ -58,7 +58,11 @@ export function sceneToolsHtml(tools: SiteSceneTool[]) {
     .map(tool => {
       const pressed = tool.pressed ? ` aria-pressed="true"` : ` aria-pressed="false"`;
       const hidden = tool.hidden ? " hidden" : "";
-      return `<button type="button" class="icon-button" id="${escapeAttr(tool.id)}" aria-label="${escapeAttr(tool.label)}" title="${escapeAttr(tool.title ?? tool.label)}"${pressed}${hidden}>${siteShellIcon(tool.icon ?? tool.id, tool.iconSvg)}</button>`;
+      const extra =
+        tool.id === "assembly-mode" ? " assembly-mode-button"
+        : tool.id === "model-explode" ? " assembly-toggle"
+        : "";
+      return `<button type="button" class="icon-button${extra}" id="${escapeAttr(tool.id)}" aria-label="${escapeAttr(tool.label)}" title="${escapeAttr(tool.title ?? tool.label)}"${pressed}${hidden}>${siteShellIcon(tool.icon ?? tool.id, tool.iconSvg)}</button>`;
     })
     .join("")}</div>`;
 }

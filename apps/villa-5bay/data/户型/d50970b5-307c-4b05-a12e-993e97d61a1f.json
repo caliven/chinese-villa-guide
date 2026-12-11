@@ -1,0 +1,45 @@
+{
+  "project": "duplex-villa",
+  "schema": 1,
+  "kind": "户型",
+  "id": "d50970b5-307c-4b05-a12e-993e97d61a1f",
+  "title": "户型 2026/12/11 14:57:46",
+  "savedAt": "2026-12-11T06:57:46.131Z",
+  "value": {
+    "project": "duplex-villa",
+    "schema": 2,
+    "blank": true,
+    "floors": [
+      {
+        "partitions": [],
+        "removedWalls": [],
+        "openings": [
+          {
+            "wallId": "portico-front",
+            "items": [
+              {
+                "id": "opening-5061dbb7-8646-4d1c-8131-1607a9d28ea3",
+                "fraction": 0.4775,
+                "kind": "doubleDoor",
+                "width": 1800,
+                "bottom": 0,
+                "height": 2200,
+                "label": "双开门",
+                "hinge": "start",
+                "side": "out"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "partitions": [],
+        "removedWalls": []
+      },
+      {
+        "partitions": [],
+        "removedWalls": []
+      }
+    ]
+  }
+}

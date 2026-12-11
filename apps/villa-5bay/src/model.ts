@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { bayEdges, isRoundTable, lengthOf, terraceDepth, thicknessOf,
+import { bayEdges, centerBayPortico, isRoundTable, lengthOf, terraceDepth, thicknessOf,
   type Floor, type Opening, type Scope, type Stair, type Villa, type Wall } from "./layout.ts";
 
 import { floorplanFurnitureModel } from "./floorplan-furniture.ts";
@@ -9,12 +9,12 @@ import { windowModel } from "./window-model.ts";
 import { railingNetwork } from "./railing-network.ts";
 import { resolvedRailingStyle } from "./railing-options.ts";
 import { materials } from "./materials.ts";
-import {
-  addCrownFace, addFrontCorbels, addFrontFascia, addFrontPlinth,
-  cornerPilaster, glassBalustrade,
-} from "./facade-trim.ts";
-import { eaveTrimDesign, eyelidFixed } from "./roof-options.ts";
+import { addCrownFace, glassBalustrade } from "./facade-trim.ts";
+import { addPorticoEntranceSteps, addSteppedFacadeMassing } from "./facade-massing.ts";
+import { centerFrontZ } from "./facade-appearance.ts";
+import { eyelidFixed } from "./roof-options.ts";
 import { addTiledRoof, hipRoofSurfaces, joinRoofFaces } from "./roof-surfaces.ts";
+import { orthogonalFloorGeometry } from "./floor-geometry.ts";
 
 const mats = materials();
 const mat = (color: number, roughness = 0.86) => new THREE.MeshStandardMaterial({ color, roughness });
@@ -58,14 +58,54 @@ export function scopeBounds(villa: Villa, index: number, scope: Scope): [number,
   return [scope === "right" ? middle : -villa.width / 2, scope === "left" ? -middle : villa.width / 2];
 }
 
+function rectPath(x0: number, z0: number, x1: number, z1: number): [number, number][] {
+  return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+}
+
 function floorSlab(parent: THREE.Group, villa: Villa, floor: Floor, index: number, scope: Scope) {
   const [x0, x1] = scopeBounds(villa, index, scope);
   // 结构板相对外墙内皮内缩，避免楼板侧缘在正立面露出横条。
   const inset = 90;
-  const z0 = inset, z1 = villa.dimensions.depth - inset;
+  const depth = villa.dimensions.depth;
   const holes = [...floor.stairVoids.map(stair => stair.rect), ...floor.rooms.filter(room => room.kind === "void").map(room => room.rect)]
     .filter(rect => rect.x0 < x1 && rect.x1 > x0)
-    .map(rect => ({ ...rect, x0: Math.max(x0 + inset, rect.x0), x1: Math.min(x1 - inset, rect.x1) }));
+    .map(rect => ({ ...rect, x0: Math.max(x0 + inset, rect.x0), x1: Math.min(x1 - inset, rect.x1) }))
+    .filter(rect => rect.x1 - rect.x0 > 50 && rect.z1 - rect.z0 > 50);
+
+  // 凸字地圈一～三层贯通：主体 0…depth ＋中开间外凸（外凸另计，不占 depth）。
+  // 二／三层另加次开间浅阳台板条，与立面玻璃栏对齐，避免两翼洞口悬空。
+  const porch = centerBayPortico(villa.dimensions);
+  if (porch.projection > inset) {
+    const main = rectPath(x0 + inset, inset, x1 - inset, depth - inset);
+    const paths = [main];
+    const px0 = Math.max(x0 + inset, porch.x0 + inset);
+    const px1 = Math.min(x1 - inset, porch.x1 - inset);
+    if (px1 - px0 > 50) {
+      paths.push(rectPath(px0, -porch.projection + inset, px1, inset));
+    }
+    if (index >= 1) {
+      const edges = bayEdges(villa.dimensions);
+      const balcony = Math.max(560, Math.min(900, villa.dimensions.facade.recessSide + 160));
+      for (const [bx0, bx1] of [[edges[1] + 100, edges[2] - 100], [edges[3] + 100, edges[4] - 100]] as [number, number][]) {
+        const sx0 = Math.max(x0 + inset, bx0);
+        const sx1 = Math.min(x1 - inset, bx1);
+        if (sx1 - sx0 > 50) {
+          paths.push(rectPath(sx0, -balcony + inset, sx1, inset));
+        }
+      }
+    }
+    const holePaths = holes.map(r => rectPath(r.x0, r.z0, r.x1, r.z1));
+    const mesh = new THREE.Mesh(
+      orthogonalFloorGeometry(paths, holePaths, floor.base, 150, true, "union"),
+      slab,
+    );
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.walkSurface = true;
+    parent.add(mesh);
+    return;
+  }
+
+  const z0 = inset, z1 = depth - inset;
   const xs = [x0 + inset, x1 - inset, ...holes.flatMap(r => [r.x0, r.x1])].sort((a, b) => a - b);
   const zs = [z0, z1, ...new Set(holes.flatMap(r => [r.z0, r.z1]))].sort((a, b) => a - b);
   for (let i = 1; i < xs.length; i++) {
@@ -170,9 +210,23 @@ function addWall(parent: THREE.Group, villa: Villa, wall: Wall, floor: Floor, sc
       wallGroup.add(openingGroup);
       const { at, bottom: sill, width: w, height: h, kind, hinge, side } = opening;
       if (kind === "window") {
-        const window = windowModel(openingGroup, moveWindowDesign(windowDesign(w, h), at, sill),
+        // 高大洞口用 continuous 分格（中大旁小），贴近外观参考。
+        const mode = h >= 2000 || w >= 2200 ? "continuous" : "standard";
+        const window = windowModel(openingGroup, moveWindowDesign(windowDesign(w, h, mode), at, sill),
           { glass, dark: frame }, { intoRoom: outward ? -outward : 1, top: cut ? height : Infinity });
         window.traverse(mesh => { if (mesh instanceof THREE.Mesh) mesh.userData.walkObstacle = true; });
+        // 正立面高大窗浅套框（勿过厚，否则中开间发闷）。
+        if (outward && (h >= 2000 || w >= 2200)) {
+          const face = (thickness / 2 + 6) * outward;
+          const reveal = 72;
+          for (const side of [-1, 1] as const) {
+            box(openingGroup, frame, reveal, h + 80, 100, at + side * (w + reveal) / 2, sill + h / 2, face - outward * 50);
+          }
+          box(openingGroup, frame, w + reveal * 2, reveal, 100, at, sill + h + reveal / 2, face - outward * 50);
+          if (sill > 40) {
+            box(openingGroup, frame, w + reveal * 2, reveal, 100, at, sill - reveal / 2, face - outward * 50);
+          }
+        }
       } else if (kind === "entry" && !editor) {
         addOpening(openingGroup, opening, thickness, outward);
       } else {
@@ -258,16 +312,47 @@ export interface RoofLayout { id: string; x: number; z: number; y: number; width
 
 export function roofLayouts(villa: Villa): RoofLayout[] {
   const edges = bayEdges(villa.dimensions);
-  const { eave, crownRise, depth } = villa.dimensions;
+  const { eave, crownRise, depth, facade } = villa.dimensions;
   const third = villa.floors[2];
   const top = third.base + third.height;
-  const inner = edges[4], outerWing = villa.width / 2 - inner;
+  const front = centerFrontZ(facade);
+  // 五开间主流官帽：两翼尽端屋面 + 中三开间主屋面 + 中开间前突官帽。
+  // 尽端翼内界用 |edges[4]|（开间4／5分界正值），勿用 edges[1]（负值）否则翼宽会撑到大半栋。
+  const wingOuter = villa.width / 2;
+  const wingInner = Math.abs(edges[4]);
+  const wingWidth = wingOuter - wingInner;
   const sideZ = depth * terraceDepth / 11800;
+  const mainHalf = wingInner;
+  const mainFront = Math.min(0, front) - eave;
+  const crownDepth = Math.max(2800, 3200 + Math.abs(front));
   return [
-    ...([-1, 1].map(side => ({ id: side < 0 ? "left" : "right", x: side * (inner + outerWing / 2),
-      z: (depth + sideZ) / 2, y: top + 160, width: outerWing + 2 * eave, depth: depth - sideZ + 2 * eave, rise: 1250 }))),
-    { id: "main", x: 0, z: (depth + 750) / 2, y: top + 510, width: 2 * inner + 2 * eave, depth: depth - 750 + 2 * eave, rise: 1420 },
-    { id: "crown", x: 0, z: 625, y: top + 510 + crownRise, width: villa.dimensions.bays[2] + 2 * eave + 530, depth: 3650 + eave, rise: 1050 },
+    ...([-1, 1].map(side => ({
+      id: side < 0 ? "left" : "right",
+      x: side * (wingInner + wingWidth / 2),
+      z: (depth + sideZ) / 2,
+      y: top + 160,
+      width: wingWidth + 2 * eave,
+      depth: depth - sideZ + 2 * eave,
+      rise: 1180,
+    }))),
+    {
+      id: "main",
+      x: 0,
+      z: (depth + mainFront) / 2,
+      y: top + 480,
+      width: mainHalf * 2 + 2 * eave,
+      depth: depth - mainFront + 2 * eave,
+      rise: 1480,
+    },
+    {
+      id: "crown",
+      x: 0,
+      z: front + crownDepth / 2 - eave * 0.35,
+      y: top + 480 + crownRise,
+      width: villa.dimensions.bays[2] + 2 * eave + 480,
+      depth: crownDepth + eave,
+      rise: 1100,
+    },
   ];
 }
 
@@ -336,57 +421,39 @@ function addFacade(
   roofCovers: THREE.Group,
   villa: Villa,
   showRoof: boolean,
+  portico: THREE.Group,
 ) {
   const edges = bayEdges(villa.dimensions);
-  const { crownRise, depth } = villa.dimensions;
-  const first = villa.floors[0].base, second = villa.floors[1].base, third = villa.floors[2].base;
+  const { crownRise, depth, facade: appearance } = villa.dimensions;
+  const third = villa.floors[2].base;
   const top = third + villa.floors[2].height;
   const outer = villa.width / 2;
   const sideZ = depth * terraceDepth / 11800;
-  const wallZ = -8;
+  const front = centerFrontZ(appearance);
 
-  // 只做外角包角柱；中间开间不再贴通高白竖柱（避免墙上多余白竖条）。
-  for (const side of [-1, 1] as const) {
-    const height = third + 20 - first;
-    cornerPilaster(facade, side * outer, 0, first, height, side, -1, mats);
-  }
-
-  // 一层英国棕勒脚贴面，贴齐外墙皮。
-  addFrontPlinth(facade, -outer + 40, outer - 40, 0, Math.max(first + 420, 900), 0, mats);
-
-  // 二层露台只留玻璃栏杆，不再在层间挂下沿线／梁托（否则像墙面黄白横条花架）。
-  for (const side of [-1, 1]) {
-    const x0 = side === -1 ? edges[1] + 90 : edges[3] + 90;
-    const x1 = side === -1 ? edges[2] - 105 : edges[4] - 105;
-    glassBalustrade(facade, [x0, -992], [x1, -992], second + 95, mats);
-  }
-
-  // 梁托／下沿线只挂在屋顶檐下（三层顶），贴近 villa 檐口而不是楼层腰线。
-  const eaveFasciaTop = top - eaveTrimDesign.eyelidToFascia;
-  addFrontFascia(facade, -outer + 80, outer - 80, eaveFasciaTop, wallZ, mats);
-  addFrontCorbels(facade, edges[1] + 200, edges[4] - 200, eaveFasciaTop, wallZ, mats);
-  for (const side of [-1, 1]) {
-    const x0 = side === -1 ? -outer + 110 : edges[4] + 93;
-    const x1 = side === -1 ? edges[1] - 93 : outer - 110;
-    addFrontCorbels(facade, x0 + 120, x1 - 120, eaveFasciaTop, wallZ, mats);
-    glassBalustrade(facade, [x0, -367], [x1, -367], third + 107, mats);
-    glassBalustrade(facade, [side * (outer - 112), -280], [side * (outer - 112), sideZ - 90], third + 31, mats);
-  }
+  addSteppedFacadeMassing(facade, villa, mats, { portico });
 
   if (!showRoof) return;
 
-  const inner = edges[4];
+  const inner = Math.abs(edges[4]);
   const mainWidth = inner * 2;
   const outerWing = outer - inner;
-  box(roofSlabs, mats.concrete, mainWidth + 86, 155, depth + 86, 0, top - 68, depth / 2)!.name = "roof-slab-main";
+  const slabFront = Math.min(0, front) - 40;
+  box(roofSlabs, mats.concrete, mainWidth + 86, 155, depth - slabFront + 86, 0, top - 68, (depth + slabFront) / 2)!.name = "roof-slab-main";
   for (const side of [-1, 1]) {
     box(roofSlabs, mats.concrete, outerWing - 23, 169, depth - sideZ + 75, side * (inner + outerWing / 2 + 31),
       top - 58, (depth + sideZ) / 2)!.name = side < 0 ? "roof-slab-left" : "roof-slab-right";
   }
   addRoofs(roofCovers, villa);
   const crown = roofLayouts(villa).at(-1)!;
-  // 官帽前脸只留浅石一块，去掉多余白／深色压条堆叠。
-  addCrownFace(facade, crown.width - 120, top + 460 + crownRise - 200, 625 - crown.depth / 2 + 180, 420, mats);
+  addCrownFace(
+    facade,
+    crown.width - 120,
+    top + 460 + crownRise - 200,
+    crown.z - crown.depth / 2 + 180,
+    420,
+    mats,
+  );
 }
 
 type FloorModelOptions = { cut?: boolean; editor?: boolean; furniture?: boolean; labels?: boolean; hideRoundTables?: boolean; explode?: boolean; walk?: boolean };
@@ -492,14 +559,14 @@ export function buildProjectionModel(villa: Villa, showRoof = true, furniture = 
   foundation.name = "地基";
   foundation.userData.assemblyPart = true;
   const baseY = villa.dimensions.entryRise;
-  if (baseY > 140) {
-    box(foundation, mats.british, villa.width - 26, baseY - 136, villa.dimensions.depth - 24,
-      0, (baseY - 136) / 2 - 10, villa.dimensions.depth / 2);
-  } else {
-    // 无抬高时仍留极薄基座，便于拆分模式显示「地基」件。
-    box(foundation, mats.british, villa.width - 26, 80, villa.dimensions.depth - 24,
-      0, -50, villa.dimensions.depth / 2);
+  const depth = villa.dimensions.depth;
+  // 主体抬高台：通高到首层完成面；外扩盖住包角柱出挑，避免角柱脚悬空。
+  if (baseY >= 90) {
+    box(foundation, mats.british, villa.width + 420, baseY, depth + 420,
+      0, baseY / 2, depth / 2);
   }
+  // 门厅灰石台面＋三面阶由 addPorticoEntranceSteps 单独做，勿与英国棕台重叠闪动。
+  addPorticoEntranceSteps(foundation, villa, mats);
   house.add(foundation);
 
   const levels: THREE.Group[] = [];
@@ -514,16 +581,18 @@ export function buildProjectionModel(villa: Villa, showRoof = true, furniture = 
   const facade = new THREE.Group();
   facade.name = "外立面";
   facade.userData.assemblyPart = true;
+  const portico = new THREE.Group();
+  portico.name = "门厅柱廊";
   const roofSlabs = new THREE.Group();
   roofSlabs.name = "屋面楼板与檐口";
   roofSlabs.userData.assemblyPart = true;
   const roofCovers = new THREE.Group();
   roofCovers.name = "屋面瓦片";
   roofCovers.userData.assemblyPart = true;
-  addFacade(facade, roofSlabs, roofCovers, villa, showRoof);
-  house.add(facade, roofSlabs, roofCovers);
+  addFacade(facade, roofSlabs, roofCovers, villa, showRoof, portico);
+  house.add(facade, portico, roofSlabs, roofCovers);
 
-  house.userData.assembly = { group: house, foundation, levels, facade, roofSlabs, roofCovers };
+  house.userData.assembly = { group: house, foundation, levels, facade, portico, roofSlabs, roofCovers };
   return house;
 }
 

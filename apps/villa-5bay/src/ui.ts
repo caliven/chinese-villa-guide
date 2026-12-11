@@ -90,14 +90,27 @@ export function dimensionsPanelHtml() {
             </div>
             <div class="params-subgroup">
               <h3 class="params-subhead">主体与层高</h3>
+              <p class="micro">「进深」为矩形主体（默认 11800）。「门厅外伸」为中开间凸字另计（默认 2000），不占进深；中两柱与此前皮齐平。</p>
               <div class="params-grid">
                 ${paramField("depth", "进深", 10000, 17000)}
+                ${paramField("facade-column-proj", "中开间外伸", 500, 4000)}
                 ${paramField("rise", "首层抬高", 0, 1200)}
                 ${paramField("height-1", "一层层高", 2800, 4200)}
                 ${paramField("height-2", "二层层高", 2800, 4200)}
                 ${paramField("height-3", "三层层高", 2800, 4200)}
                 ${paramField("eave", "出檐", 250, 1200)}
                 ${paramField("crown", "官帽抬高", 350, 1500)}
+              </div>
+            </div>
+            <div class="params-subgroup">
+              <h3 class="params-subhead">正立面阶梯与飘檐</h3>
+              <p class="micro">边柱／次开间相对中开间内退（默认 500→边柱外伸 1500）。四柱通高一～三层。二层中三开间凸字飘檐默认出挑 800（三眼皮＋梁托，无小瓦顶）。门厅台阶铺满中三开间×门厅外伸，南东西三面上阶。</p>
+              <div class="params-grid">
+                ${paramField("facade-recess-side", "边柱／次开间内退", 0, 2400)}
+                ${paramField("facade-recess-outer", "尽端开间内退", 0, 4000)}
+                ${paramField("facade-column-w", "通高柱宽", 280, 800)}
+                ${paramField("facade-column-d", "通高柱进深", 280, 900)}
+                ${paramField("facade-mid-eave", "中三开间飘檐出挑", 200, 1500)}
               </div>
             </div>
           </div>
@@ -145,9 +158,9 @@ export function dimensionsPanelHtml() {
 function duplexInspectorHtml() {
   return `
       <div class="scene-heading"><h1>五开间别墅</h1><p>五开间 · 三层 · 兄弟联建住宅</p></div>
-      <section><h2>场地阶段</h2><div class="floor-pills" role="group" aria-label="场地阶段">
-        <button type="button" data-site-mode="existing" aria-pressed="false">现状</button>
+      <section><h2>场地阶段</h2><div class="segmented" role="group" aria-label="场地阶段">
         <button type="button" data-site-mode="proposed" class="active" aria-pressed="true">新建</button>
+        <button type="button" data-site-mode="existing" aria-pressed="false">现状</button>
       </div><dl class="metric-list">
         <div><dt>正立面朝向</dt><dd id="site-bearing"></dd></div>
         <div><dt id="site-reference-label"></dt><dd id="site-reference"></dd></div>
@@ -155,7 +168,7 @@ function duplexInspectorHtml() {
       </dl>
       <p class="micro" id="site-description" role="status"></p></section>
       <section><h2>新宅主体尺寸</h2><div id="site-area" class="area-number"></div>
-        <p class="area-caption">首层主体投影</p><dl class="metric-list">
+        <p class="area-caption">首层投影（含中开间外凸）</p><dl class="metric-list">
         <div><dt>外墙面宽</dt><dd id="site-width"></dd></div>
         <div><dt>外墙进深</dt><dd id="site-depth"></dd></div>
         <div><dt>首层高出院坪</dt><dd id="site-rise"></dd></div>

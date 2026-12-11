@@ -110,14 +110,18 @@ export class PlanSession {
     if (kind === "room") return { kind: "room", id };
     if (kind === "furniture") return { kind: "furniture", id };
     if (kind === "opening") {
-      const [wallId, openingId] = id.split("/");
-      return { kind: "opening", wallId, id: openingId };
+      // 有 wallId/openingId 时拆开；无斜杠则整段当作洞口 id（五开间新建门窗）。
+      const slash = id.indexOf("/");
+      if (slash < 0) return { kind: "opening", wallId: "", id };
+      return { kind: "opening", wallId: id.slice(0, slash), id: id.slice(slash + 1) };
     }
     return null;
   }
 
   private keyOf(sel: NonNullable<SessionSelection>) {
-    if (sel.kind === "opening") return `opening:${sel.wallId}/${sel.id}`;
+    if (sel.kind === "opening") {
+      return sel.wallId ? `opening:${sel.wallId}/${sel.id}` : `opening:${sel.id}`;
+    }
     return `${sel.kind}:${sel.id}`;
   }
 
@@ -348,13 +352,17 @@ export class PlanSession {
         if (drag.grip === "b") wall.b = { x: round(wall.b.x + dx0), z: round(wall.b.z + dz0) };
       } else if (key.startsWith("opening:")) {
         const payload = key.slice("opening:".length);
-        const slash = payload.indexOf("/");
-        const wallId = slash >= 0 ? payload.slice(0, slash) : "";
-        const openingId = slash >= 0 ? payload.slice(slash + 1) : payload;
-        const wall = wallId
-          ? next.walls.find(w => w.id === wallId)
-          : next.walls.find(w => w.openings?.some(o => o.id === openingId));
-        const opening = wall?.openings?.find(o => o.id === openingId);
+        // 兼容 opening:wallId/openingId（约定）与 opening:<完整洞口 id>（五开间默认 id 含墙名）。
+        let wall = next.walls.find(w => w.openings?.some(o => o.id === payload));
+        let opening = wall?.openings?.find(o => o.id === payload);
+        if (!wall || !opening) {
+          const slash = payload.indexOf("/");
+          const wallId = slash >= 0 ? payload.slice(0, slash) : "";
+          const openingId = slash >= 0 ? payload.slice(slash + 1) : payload;
+          wall = next.walls.find(w => w.id === wallId)
+            ?? next.walls.find(w => w.openings?.some(o => o.id === openingId));
+          opening = wall?.openings?.find(o => o.id === openingId || o.id === payload);
+        }
         if (!wall || !opening) continue;
         const span = Math.hypot(wall.b.x - wall.a.x, wall.b.z - wall.a.z) || 1;
         const along = (dx0 * (wall.b.x - wall.a.x) + dz0 * (wall.b.z - wall.a.z)) / span;
@@ -377,6 +385,10 @@ export class PlanSession {
     if (this.suppressClick) return;
     if (this.options.active && !this.options.active()) return;
     if (this.tool === "select") {
+      // 仅在点到 [data-edit] 时选中。不要在 key==null 时 clear：
+      // pointerdown 选中后常会 redraw 换掉 SVG，随后 click 的 target 已脱离文档，
+      // closest 得到 null，若此处 clear 会把刚选中的模型清掉（三／五开间皆中招）。
+      // 点空白取消选中由 PlanCanvas 空点平移松手 → clearSelection 处理。
       const key = (event.target as Element | null)?.closest?.<HTMLElement>("[data-edit]")?.dataset.edit ?? null;
       if (key) this.selectKey(key, event.shiftKey || event.metaKey || event.ctrlKey);
       return;

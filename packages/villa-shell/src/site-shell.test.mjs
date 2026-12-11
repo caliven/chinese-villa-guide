@@ -64,3 +64,12 @@ test("sceneToolsHtml respects hidden", () => {
   assert.match(html, /id="model-explode"[^>]*hidden/);
   assert.match(html, /id="reset-camera"/);
 });
+
+test("sceneToolsHtml marks assembly buttons", () => {
+  const html = sceneToolsHtml([
+    { id: "model-explode", label: "展开" },
+    { id: "assembly-mode", label: "拆分" },
+  ]);
+  assert.match(html, /class="icon-button assembly-toggle"/);
+  assert.match(html, /class="icon-button assembly-mode-button"/);
+});

@@ -25,13 +25,13 @@
 | 契约 | `packages/villa-shell/` | 插件接口、capabilities、资源前缀 |
 | 户型 | `packages/plan-editor/` | 共用户型 2D |
 | 三开间 | `apps/villa-3bay/{3bay-villa,3bay-real-scene}/` | 主体默认**整包 mount**；实景 iframe；旧日照只读 `dist/.../3bay-sunlight/` |
-| 五开间 | `apps/villa-5bay/` | 默认**精简宿主页**；`?mount=1` 整包 |
+| 五开间 | `apps/villa-5bay/` | 默认**整包 mount**；`?hostPages=1` 精简宿主页（日常勿用） |
 
 要点（细则在壳 AGENTS）：
 
 - 宿主直接 `mount` 插件（不 iframe 整站）；`body.shell-embed` 隐藏插件自带顶栏。
 - 页签：`model`／`floor`／`sun`／`real`／`review`／`sources`／`originals`（三开间包内沟通页仍为 `design`，已映射）。
-- 三开间勿用 `?hostPages=1` 日常预览（能力未迁完）。旧 scheme／URL 别名仍有效（`anhua-main`→`villa-3bay`，`duplex`→`villa-5bay`，`/villa-3d/` 等）。
+- 三／五开间日常勿用 `?hostPages=1`（宿主页相机／户型未迁完）。旧 scheme／URL 别名仍有效（`anhua-main`→`villa-3bay`，`duplex`→`villa-5bay`，`/villa-3d/` 等）。
 - 插件 CSS 勿污染宿主：禁止改 `body`／裸 `select`／`button svg`；户型样式限 `.workspace`／`.plan-panel`／`#villa-mount`。
 
 ## 目录

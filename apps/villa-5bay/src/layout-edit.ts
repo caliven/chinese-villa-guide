@@ -22,11 +22,14 @@ export type Entity = { type: "wall"; item: Wall }
 
 export function findEntity(villa: Villa, floor: number, key: string | null): Entity | undefined {
   if (!key) return;
-  const [type, id] = key.split(":");
+  const colon = key.indexOf(":");
+  const type = colon >= 0 ? key.slice(0, colon) : key;
+  const id = colon >= 0 ? key.slice(colon + 1) : "";
   const level = villa.floors[floor];
   if (type === "opening") {
     for (const wall of level.walls) {
-      const item = wall.openings.find(opening => opening.id === id);
+      const item = wall.openings.find(opening => opening.id === id)
+        ?? (id.includes("/") ? wall.openings.find(opening => opening.id === id.slice(id.indexOf("/") + 1)) : undefined);
       if (item) return { type, item, wall };
     }
   }
@@ -78,7 +81,10 @@ export class LayoutChange {
     this.floor = villa.floors[level];
     this.dimensions = villa.dimensions;
     const [x0, x1] = scopeBounds(villa, level, scope);
-    this.envelope = { x0, x1, z0: 0, z1: this.dimensions.depth };
+    const frontOut = level === 0 && this.dimensions.facade.steppedFront
+      ? Math.max(0, this.dimensions.facade.columnProjection)
+      : 0;
+    this.envelope = { x0, x1, z0: -frontOut, z1: this.dimensions.depth };
   }
 
   private wallOpenings(wall: Wall, items: OpeningEdit[]) {
@@ -181,7 +187,14 @@ export class LayoutChange {
         ?? Math.round(value / 50) * 50;
     };
     const position = snap ? { x: snapAxis(item.x, w/2, true), z: snapAxis(item.z,d/2,false) } : item;
-    const bounds = { ...this.envelope, x0: this.envelope.x0 + 130, x1: this.envelope.x1 - 130, z0: 130, z1: this.envelope.z1 - 130 };
+    // 包络含一层门厅外凸（z 可为负），勿写死 z0=130 把家具顶出凸段。
+    const bounds = {
+      ...this.envelope,
+      x0: this.envelope.x0 + 130,
+      x1: this.envelope.x1 - 130,
+      z0: this.envelope.z0 + 130,
+      z1: this.envelope.z1 - 130,
+    };
     const target = centerOf(keepIn(around(position, w, d), bounds));
     const placed = { ...item, ...basePoint(target, this.dimensions) };
     this.edits.furniture = [...(this.edits.furniture ?? []).filter(f => f.id !== item.id), placed];

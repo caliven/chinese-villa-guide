@@ -1,8 +1,16 @@
 /**
  * 自 villa-3d-src/src/assembly-explosion.ts 精简适配双排：
  * 操作模型一致（进入拆分 → 展开／合拢），装配件按双排分组。
+ * 门厅柱／二层飘檐／三层檐口与三开间同口径：独立装配件，展开时向前拉开。
  */
 import * as THREE from "three";
+import {
+  MID_BAY_EAVE_NAME,
+  MID_BAY_EAVE_TILES_NAME,
+  PORTICO_BEAM_NAME,
+  PORTICO_COLUMN_NAMES,
+  ROOF_FASCIA_NAME,
+} from "./facade-massing.ts";
 
 export const ASSEMBLY_DURATION = 850;
 
@@ -11,6 +19,7 @@ export interface DuplexHouseAssembly {
   foundation: THREE.Group;
   levels: THREE.Group[];
   facade: THREE.Group;
+  portico: THREE.Group;
   roofSlabs: THREE.Group;
   roofCovers: THREE.Group;
 }
@@ -79,7 +88,10 @@ export class AssemblyExplosion {
   private labels = new THREE.Group();
   private motion?: { from: number; to: number; start: number; duration: number };
 
-  constructor(private model: DuplexHouseAssembly, floorNames: string[], withLabels = true) {
+  private model: DuplexHouseAssembly;
+
+  constructor(model: DuplexHouseAssembly, floorNames: string[], withLabels = true) {
+    this.model = model;
     model.group.updateWorldMatrix(true, true);
     const inverse = model.group.matrixWorld.clone().invert();
     const independent = new Set<THREE.Object3D>();
@@ -130,6 +142,34 @@ export class AssemblyExplosion {
       top = part.bounds.max.y + lastOffset;
     });
 
+    // 二层飘檐结构／瓦面／三层檐口：嵌在外立面下的独立件，展开时向前拉（同三开间飘檐）。
+    const midEave = model.group.getObjectByName(MID_BAY_EAVE_NAME);
+    if (midEave) {
+      const part = add(MID_BAY_EAVE_NAME, [midEave], new THREE.Vector3(0, lastOffset, -5000));
+      if (part) top = Math.max(top, part.bounds.max.y + part.offset.y);
+    }
+    const midTiles = model.group.getObjectByName(MID_BAY_EAVE_TILES_NAME);
+    if (midTiles) {
+      const part = add(MID_BAY_EAVE_TILES_NAME, [midTiles], new THREE.Vector3(0, lastOffset, -5000));
+      if (part) {
+        const below = this.parts.find(p => p.name === MID_BAY_EAVE_NAME);
+        if (below) part.offset.y = Math.max(lastOffset,
+          below.bounds.max.y + below.offset.y + 700 - part.bounds.min.y);
+        top = Math.max(top, part.bounds.max.y + part.offset.y);
+      }
+    }
+    const roofFascia = model.group.getObjectByName(ROOF_FASCIA_NAME);
+    if (roofFascia) {
+      const part = add(ROOF_FASCIA_NAME, [roofFascia], new THREE.Vector3(0, lastOffset, -5000));
+      if (part) {
+        const below = this.parts.find(p => p.name === MID_BAY_EAVE_TILES_NAME)
+          ?? this.parts.find(p => p.name === MID_BAY_EAVE_NAME);
+        if (below) part.offset.y = Math.max(lastOffset,
+          below.bounds.max.y + below.offset.y + 900 - part.bounds.min.y);
+        top = Math.max(top, part.bounds.max.y + part.offset.y);
+      }
+    }
+
     const slabs = add("屋面楼板与檐口", [model.roofSlabs], new THREE.Vector3());
     if (slabs) {
       slabs.offset.y = Math.max(0, top + 2000 - slabs.bounds.min.y);
@@ -140,6 +180,15 @@ export class AssemblyExplosion {
       const below = slabs ? slabs.bounds.max.y + slabs.offset.y : top;
       covers.offset.y = Math.max(slabs?.offset.y ?? 0, below + 2000 - covers.bounds.min.y);
     }
+
+    // 四根门厅柱＋横梁：各自向前拉开（同三开门厅柱廊拆分）。
+    for (const name of PORTICO_COLUMN_NAMES) {
+      const col = model.group.getObjectByName(name) ?? model.portico?.getObjectByName(name);
+      if (col) add(name, [col], new THREE.Vector3(0, 0, -7000));
+    }
+    const beam = model.group.getObjectByName(PORTICO_BEAM_NAME)
+      ?? model.portico?.getObjectByName(PORTICO_BEAM_NAME);
+    if (beam) add(PORTICO_BEAM_NAME, [beam], new THREE.Vector3(0, 0, -7000));
 
     this.labels.name = "拆分构件名称";
     model.group.add(this.labels);

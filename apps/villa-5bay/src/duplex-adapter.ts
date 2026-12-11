@@ -91,7 +91,10 @@ export function createDuplexDocumentPort(host: DuplexPortHost): DocumentPort {
   const envelope = (level: number) => {
     const villa = host.getVilla();
     const [x0, x1] = scopeBounds(villa, level, host.getScope());
-    return { x0, x1, z0: 0, z1: villa.dimensions.depth };
+    const frontOut = level === 0 && villa.dimensions.facade.steppedFront
+      ? Math.max(0, villa.dimensions.facade.columnProjection)
+      : 0;
+    return { x0, x1, z0: -frontOut, z1: villa.dimensions.depth };
   };
 
   return {

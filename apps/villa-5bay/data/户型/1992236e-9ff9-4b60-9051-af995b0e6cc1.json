@@ -1,0 +1,89 @@
+{
+  "project": "duplex-villa",
+  "schema": 1,
+  "kind": "户型",
+  "id": "1992236e-9ff9-4b60-9051-af995b0e6cc1",
+  "title": "户型 2026/12/11 14:01:04",
+  "savedAt": "2026-12-11T06:01:04.635Z",
+  "value": {
+    "project": "duplex-villa",
+    "schema": 2,
+    "blank": true,
+    "floors": [
+      {
+        "partitions": [],
+        "removedWalls": [],
+        "openings": [
+          {
+            "wallId": "front",
+            "items": [
+              {
+                "id": "opening-bfd40b83-ebe0-4153-b4ce-4ed904dc1d6f",
+                "kind": "window",
+                "width": 1500,
+                "bottom": 850,
+                "height": 1500,
+                "label": "窗",
+                "hinge": "start",
+                "side": "out",
+                "fraction": 0.08586363636363636
+              },
+              {
+                "id": "opening-b8d4473d-275e-4752-ad90-035b0cad9562",
+                "kind": "doubleDoor",
+                "width": 1800,
+                "bottom": 0,
+                "height": 2200,
+                "label": "双开门",
+                "hinge": "start",
+                "side": "out",
+                "fraction": 0.2717272727272727
+              },
+              {
+                "id": "opening-3b67968c-ed29-40ca-ab7a-c03f4e4e342f",
+                "kind": "doubleDoor",
+                "width": 1800,
+                "bottom": 0,
+                "height": 2200,
+                "label": "双开门",
+                "hinge": "start",
+                "side": "out",
+                "fraction": 0.48713636363636365
+              },
+              {
+                "id": "opening-984f29ed-3bb7-4675-8499-2a406383a05e",
+                "kind": "doubleDoor",
+                "width": 1800,
+                "bottom": 0,
+                "height": 2200,
+                "label": "双开门",
+                "hinge": "start",
+                "side": "out",
+                "fraction": 0.7149090909090909
+              },
+              {
+                "id": "opening-9fbc6190-36d0-41ce-b346-1a03ec47afb3",
+                "fraction": 0.9141363636363636,
+                "kind": "window",
+                "width": 1500,
+                "bottom": 850,
+                "height": 1500,
+                "label": "窗",
+                "hinge": "start",
+                "side": "out"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "partitions": [],
+        "removedWalls": []
+      },
+      {
+        "partitions": [],
+        "removedWalls": []
+      }
+    ]
+  }
+}
