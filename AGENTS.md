@@ -1,110 +1,71 @@
 # 仓库协作指南
 
-## 项目与接手顺序
+湖南安化农村自建房资料仓：建房文档 + 三／五开间别墅方案观察与现场核对。品牌「别墅设计」。默认简体中文；**用户最新明确要求优先于旧方案与本文**。尺寸须区分用户提供／照片估算／设计建议／待测；概念模型≠施工图或界址依据。
 
-本项目服务于湖南安化农村自建房的资料查阅、方案观察与现场核对，包含建房文档、日照模拟器、实景别墅模型和独立的双排别墅模型。默认用简体中文协作；用户最新明确要求优先于旧方案和本文默认流程。尺寸必须区分用户提供、照片估算、设计建议和待测，不把概念模型当作施工图或土地界址依据。
+## 接手地图
 
-- 接手**双排别墅**时，先读[项目协作指南](duplex-villa-3d-src/AGENTS.md)和[当前方案交接](duplex-villa-3d-src/HANDOFF.md)。双排别墅的模型、坐标、版本和资料以该目录的文档与源码为准。
-- 接手**实景别墅**时，先读[交接记录文首「当前真相」](villa-3d-src/HANDOFF.md)，再读[源码说明](villa-3d-src/README.md)，然后定位相关源码。交接中的「前轮」是变更史，与「当前真相」或 `DEFAULT_VILLA_PARAMS` 冲突时以后者为准。下方的模型参数与几何约定对应实景别墅。
+| 要做什么 | 先读 |
+|----------|------|
+| 改产品壳／页签／插件契约 | [`packages/villa-shell/AGENTS.md`](packages/villa-shell/AGENTS.md)、[`apps/villa-app/AGENTS.md`](apps/villa-app/AGENTS.md) |
+| 改共用户型 2D | [`packages/plan-editor/AGENTS.md`](packages/plan-editor/AGENTS.md) |
+| 改**三开间** | [`3bay-villa/HANDOFF.md`](apps/villa-3bay/3bay-villa/HANDOFF.md) 文首「当前真相」→ [`README`](apps/villa-3bay/3bay-villa/README.md)／[`AGENTS`](apps/villa-3bay/3bay-villa/AGENTS.md)；容器 [`apps/villa-3bay/AGENTS.md`](apps/villa-3bay/AGENTS.md) |
+| 改**五开间** | [`villa-5bay/AGENTS.md`](apps/villa-5bay/AGENTS.md) → [`HANDOFF`](apps/villa-5bay/HANDOFF.md) |
+| 改实景合成 | [`3bay-real-scene/README.md`](apps/villa-3bay/3bay-real-scene/README.md) |
+| 建房静态文档 | `docs/` |
 
-**当前状态（面积口径更新至2026-10-21，摘要）：**
+交接里「前轮」是变更史；与「当前真相」或默认参数冲突时，以后者为准。
 
-- **长度单位**：方案数据、界面与图纸长度一律为**毫米（mm，整数，图上不带单位后缀）**；面积仍为 ㎡；Three.js 渲染仍用米，由 `viewer.ts` 的 `mmRoot`（scale 0.001）根节点换算（工具见 `villa-3d-src/src/units.ts`）。旧米制 JSON 载入时自动迁移。
-- **默认尺寸（mm）**：
+## 产品架构
 
-  | 项 | 默认 |
-  |----|------|
-  | 总宽 | 21000＝`800+4000+1800+13600+800` |
-  | 主楼 | 13600×10000（136㎡） |
-  | 辅楼 | 4000×8000，前墙内退 2000，后墙齐平（32㎡） |
-  | 三楼北退 | 1200 |
-  | 层高 | 3600／3600／3300 |
-  | 首层建筑面积合计（含门厅） | **177.2㎡＝136＋32＋9.2**；门厅柱心距 4600×外伸 2000，投影全额计入一次；门头侧标 4500＋4600＋4500 |
+日常入口是**统一产品壳**（5190），不是多套独立整站：
 
-  详见 HANDOFF「当前真相」。
-- **户型**：默认-版本1＝用户稿 `户型-20261017-144026` 为底（一层尺寸已取整），**二层已按主卧套间改造**（后过道西衣帽间／东公卫，挑空边过道→内卫，东卧去内卫与东窗）。辅楼西窗分居餐厅／厨居中；厨隔墙推拉门；通楼门开向主楼。详见 HANDOFF「当前真相」。
-- **界面与存储**：顶栏「尺寸设置」悬浮面板调参；尺寸版本与户型版本分别写入 `villa-3d-src/data/尺寸/`、`data/户型/`（户型一二三楼一体，可选载入／删除）；当前稿可写 `public/scheme/current.json`（非 localStorage）。顶栏「原始资料」浏览 `原始资料/`（图库在 `original-materials/`）。
-- **外观与屋面**：新中式正立面、墨蓝瓦、天沟＋三眼皮＋梁托＋下沿线、原有／悬浮官帽可切换；房屋外落水管已删。细部待用户强刷核对。
-- **场地**：红线梯田、院坪弧、地库柱与进库示意、马路边蓝顶邻房等已入模；大量场地轮次按用户要求只构建未完整验收，**不把已修改当成已验收**。
-- **实景**：`villa-real-scene*` 为独立合成／多机位效果，不随方案参数自动同步几何；说明见该目录 README。
-- 更早的立面柱饰、邻房、梯田折点等细节以 HANDOFF 变更史与 README 为准，不必在本文件重复长段。
+| 层 | 路径 | 职责 |
+|----|------|------|
+| 宿主 | `apps/villa-app/` → `dist/villa-app/` | 顶栏、方案／页签、`?scheme=`／`?tab=`、尺寸抽屉外壳 |
+| 契约 | `packages/villa-shell/` | 插件接口、capabilities、资源前缀 |
+| 户型 | `packages/plan-editor/` | 共用户型 2D |
+| 三开间 | `apps/villa-3bay/{3bay-villa,3bay-real-scene}/` | 主体默认**整包 mount**；实景 iframe；旧日照只读 `dist/.../3bay-sunlight/` |
+| 五开间 | `apps/villa-5bay/` | 默认**精简宿主页**；`?mount=1` 整包 |
 
-## 目录与修改边界
+要点（细则在壳 AGENTS）：
 
-- `index.html`：根入口，跳转 `docs/`；保留根目录 `.nojekyll`。
-- `docs/`：建房指南、施工阶段、施工知识、预算、检查清单；共享资源在 `docs/_shared/`、`docs/assets/`。
-- `villa-3d-src/`：实景模型可编辑源码，Three.js + TypeScript + Vite；有 `package.json`、锁文件和 `tests/`。
-- `villa-3d-src/data/尺寸/`、`data/户型/`：尺寸／户型版本 JSON（构建复制到 `villa-3d/data/`）；勿手改构建产物侧。
-- `villa-3d-src/public/scheme/`：当前工作稿 `current.json`（构建复制到 `villa-3d/scheme/`）；勿手改构建产物侧。
-- `villa-3d/`：上述源码的静态构建产物，只通过构建更新，禁止手改压缩 JS/CSS。
-- `duplex-villa-3d-src/` 为双排别墅可编辑源码，独立保存尺寸、户型及原始资料。`duplex-villa-3d/` 为其静态构建产物，由 `npm run build:duplex` 生成。
-- `villa-real-scene-src/`／`villa-real-scene/`：独立实景合成查看器源码与产物；不覆盖 `villa-3d/`。
-- `sunlight-3d/`：原日照模拟器的独立构建产物，目前没有对应可编辑源码；不要误改或覆盖。
-- `原始资料/`：用户原始照片与表格；`original-materials/` 为其静态浏览入口（勿只发布 docs）。
-- `参考航拍图/`、`新中式参考图/`：用户原始照片与效果图；查看器的优化副本在 `villa-3d-src/public/photos/`。
-- `villa-3d-src/references/`：交接所需的用户标注图。红线原图已保存于此，不依赖临时剪贴板路径。
+- 宿主直接 `mount` 插件（不 iframe 整站）；`body.shell-embed` 隐藏插件自带顶栏。
+- 页签：`model`／`floor`／`sun`／`real`／`review`／`sources`／`originals`（三开间包内沟通页仍为 `design`，已映射）。
+- 三开间勿用 `?hostPages=1` 日常预览（能力未迁完）。旧 scheme／URL 别名仍有效（`anhua-main`→`villa-3bay`，`duplex`→`villa-5bay`，`/villa-3d/` 等）。
+- 插件 CSS 勿污染宿主：禁止改 `body`／裸 `select`／`button svg`；户型样式限 `.workspace`／`.plan-panel`／`#villa-mount`。
 
-## 构建与本地运行
+## 目录
 
-普通静态文档不需要构建。实景模型源码在 `villa-3d-src/`；仓库根 `package.json` 只做脚本转发。
-
-```sh
-# 仓库根（推荐）：开发 URL 与静态发布一致
-npm run dev            # → villa-3d-src Vite；对外路径对齐仓库根
-npm run check
-npm run build          # 输出到 villa-3d/
-
-# 或进入源码目录（同上）
-cd villa-3d-src
-npm ci                 # 首次安装或锁文件变化时
-npm run dev
+```
+apps/villa-app|villa-3bay/{3bay-villa,3bay-real-scene}|villa-5bay|stub-demo
+packages/villa-shell|plan-editor
+dist/          # 构建产物，gitignore，勿提交
+docs/ scripts/ index.html
 ```
 
-`npm run dev` 在 `villa-3d-src` 热更新，但经 `vite-plugin-repo-root` 按**仓库根路径**提供各子项目（与 18888 一致）：`/`→`/docs/`，`/villa-3d/` 为别墅源码，另有 `/sunlight-3d/`、`/original-materials/`、`/原始资料/`、`/villa-real-scene/`。文档与顶栏里的 `../` 链接在开发态可用。
+原始资料：各实现包 `public/original-materials/`（索引 `node scripts/index-villa-materials.mjs`）。`output/`／`tmp/`／`.playwright-cli/` 已 ignore。
 
-**Vite 相对导入须带扩展名（勿用环境变量压制警告）：** `vite.config.ts` 及其插件会经 `configLoader: 'native'` 解析整条依赖链；相对路径如 `from "./half-storey"` 会在启动时告警，未来大版本可能直接失败。凡被 `vite.config.ts`、`vite-plugin-*.ts` 间接导入的模块（当前含 `scheme-store` → `villa-params` → `half-storey` → …，以及 `layout-draft` → `project-meta` 等），相对 `import`／`export … from` 一律写完整扩展名（`.ts`／`.js` 等）。新建或改动该链上的文件时同步改全；不要设 `VITE_CONFIG_NATIVE_IGNORE_WARNING=true`。`npm run check` 中的 `vite-config-imports` 测试会扫描这条依赖图。
-
-当前使用 Node 24；以 `villa-3d-src/package.json`、锁文件和 `vite.config.ts` 为准。用户要求跳过验证但要看静态页时，可在依赖已安装的源码目录执行 `./node_modules/.bin/vite build`，只生成产物。输出限于 `villa-3d/`。
-
-macOS 双击 `启动服务.command`，Windows 双击 `启动服务.bat`，需要 Python 3；端口 **18888**（只读构建产物，无热更新）。也可：
+## 构建与运行
 
 ```sh
-python3 -m http.server 18888 --bind 127.0.0.1
+npm run dev      # 5190 统一壳（推荐）
+npm run check    # 三开间 check + 壳层单测
+npm run build    # 三开间＋实景＋五开间＋villa-app
+npm run dev:3bay # 5173 仅调试
+npm run dev:5bay # 5183 仅调试
 ```
 
-只用 18888 查看时须先 `npm run build`。启动前确认端口空闲，不要沿用旧进程号。
+示例：`http://127.0.0.1:5190/?scheme=villa-3bay&tab=model`。静态 **18888**（`启动服务.command`／`.bat` 或 `python3 -m http.server`）须先 `build`，入口 `dist/villa-app/`。
 
-## 模型约定与已确认事项
+被 `vite.config.ts`／`vite-plugin-*.ts` 间接导入的模块，相对 `import` 须带扩展名（勿用环境变量压制警告）；见 `vite-config-imports` 测试。各包分别 `npm ci`；根 `package.json` 无 lockfile。
 
-- 坐标统一为**毫米**：X 东、Y 上、Z 南，旧房前坪外缘 Z=0，院坪暂定 Y=0；面积仍㎡，Three.js 渲染用米（`mmRoot` 缩放 0.001）。用户说的左右是站在北侧面对房子：画面左侧为东/X 增大，右侧为西/X 减小；斜向航拍的屏幕方向不等于这个坐标方向。
-- 门扇朝向口语约定：用户说「往左／往右」时，一律按**站在门外面对这扇门**时门扇叠靠的一侧（不是代码 `side` in/out，也不是站在室内看）。
-- 主楼在东，13600×10000；辅楼在西，4000×8000（前墙相对主楼内退2000，后墙齐平）；总宽21000，分配为 `800+4000+1800+13600+800`（西侧800、东侧800）。**用户2026-10-21要求将外伸门厅纳入建筑面积：首层合计177.2㎡＝主楼136＋辅楼32＋门厅9.2，门厅全额计入一次。** 门厅柱心距4600、外伸2000；主楼面宽分档 4500＋4600＋4500。168㎡仅为主辅楼小计，不能再作为含门厅的合计；首层合计不等于全楼各层建筑面积总和，报建面积以核定为准。旧文「门厅另计／门厅4800／辅楼45㎡／主楼13500」已过时。
-- 三层层高3600/3600/3300、三楼仅向北退1200；卧室2/3/2共7间，老人房独卫，西侧挑空客厅连通堂屋，主楼不设厨房。辅楼含双桌餐厅、日常厨房、柴火间和烟囱。
-- 尺寸／户型版本以 `data/尺寸/`、`data/户型/` 为准；当前工作稿可在 `public/scheme/current.json`。不要再假定只写浏览器 localStorage。
-- 保留外伸约2000通高门厅，柱间二层不设平台、三层中间露台随官帽前伸并与两侧露台断开；二楼顶部前檐700、三楼正屋前及左右800。中央官帽向前伸出，脊高与正屋屋脊齐平（悬浮官帽另有落脊选项）。参照原始新中式效果图，不以未经实测的细部声称精确1:1。
-- 院坪中央地库楼梯及其护栏已取消；前方电杆与架空线已移除。邻居地坪在场地视图完整显示，仅地库视图揭示拟切口；不能因此认定切割范围已获邻居同意。
-- 辅楼前方保留约2000人行通道，右端前田约3000、不收尖。两侧为梯田，树木只放在最后方木房背后的山上；邻居院坪不并入自家用地。
-- 梯田轮廓以红线图作近似：`courtyardFront` 与 `terraceContours.sharedFront` 共享自家和旁田交界，`contours.ts` 统一采样；田面、立面、栏杆、地库外墙与 `groundHeight()` 使用相同边线。旁田独立参数 `adjacentUnexcavatedLevel=-2000` 只是待测示意，不再绑定 `garageFloor=-2950`。不要恢复整体偏移11000的旧田坎；红线不都是产权边界。
-- **规避模型闪动（通病，必须遵守）**：相邻可见面不得共面重叠，否则旋转／缩放会出现花屏闪线。做法优先顺序：(1) 几何上错开——外贴饰面相对基层外皮留净空、转角两向贴面／勒脚仅互让贴面量级（数厘米内），隔墙端头埋进外墙、楼板／檐口／压顶与邻件错开数毫米；(2) 能合并成一块几何就不要叠两层同色薄片；(3) 仍需分层时用 `finishLayer`（或等效 polygonOffset＋对数深度补偿）拉开渲染层次，且不同叠层用不同 layer。**禁止**用墙厚级端头内收来“躲闪动”——会在包角柱／门洞旁露出白麻或其它基层色。改墙、勒脚、地基、檐口、楼板、栏杆后须近景旋转缩放目视确认无闪线、无露白缺口。
+## 全局硬约束
 
-## 页面适用范围
+跨方案一律遵守；**三／五开间专属尺寸、户型、场地口径只写在各包 HANDOFF**，不要回填本文件。
 
-本仓库所有页面仅面向 PC 桌面浏览器，保证常用桌面窗口下布局清晰、内容可读、交互可靠。除非用户后续明确要求，默认无需考虑手机等小屏幕的响应式适配、触屏交互优化或移动端兼容性，也无需执行对应的截图、测试和验收步骤，以减少无关工作和 token 消耗。页面设计、实现与验证均以 PC 为准。
-
-## 实施、验证与交付
-
-浏览器验证优先使用 Codex 内置浏览器，尽量不驱动外部 Chrome：用户需要同时使用自己的 Chrome，避免自动化反复开关浏览器、切换窗口或干扰当前页面。不要仅为复用旧 Playwright 会话而选择 Chrome；内置浏览器无法满足验证需求时，先说明具体原因，再考虑独立的自动化会话，不关闭、重启或接管用户正在使用的 Chrome 窗口及标签页。浏览器检查仍按任务需要决定，不因此省略必要验证。
-
-统一从参数和源码修改；平面图、立体、阴影与资料说明须保持同一组事实。修改田坎时同步相邻田面、立面、院坪/地库边缘及 `groundHeight()`，避免重叠共面造成缩放闪烁（详见上文「规避模型闪动」）。某些建筑几何仍有绝对坐标，不能只改 `site` 就假定全部联动。
-
-一般情况下按变更范围运行 `npm run check`、构建；影响页面布局或交互时仅检查 PC 桌面页面，默认跳过手机小屏幕适配与验证。用户明确要求跳过验证时遵从，并在交付中写明未验证，不把历史测试记录算作本次结果。现有检查覆盖布局、门洞、屋檐边界、通道、道路表面、梯田高度及太阳方向；不代表车辆通行、结构、审批或法定日照已通过。
-
-文件使用 UTF-8、两空格缩进，页面中文；普通文档页面用小写连字符文件名并复用共享资源。提交沿用 `feat:` / `fix:` / `docs:` 加中文摘要，说明行为变化和实际完成的验证。先看工作区状态，保留用户已有修改和暂存内容；用户没要求提交、推送或处理 `.DS_Store` 时不要顺手操作。
-
-## Cursor Cloud specific instructions
-
-- 系统时区保持 `Asia/Shanghai`。版本号用 `Intl` 固定北京时间，测试用本地 `Date` 构造；机器在 UTC 时，`npm run check` 里两条版本标题会差 8 小时。
-- 根目录 `package.json` 没有 lockfile。在 `villa-3d-src` 与 `villa-real-scene-src` 分别执行 `npm ci`。
-- 开发服务：`BROWSER=none npm run dev --prefix villa-3d-src -- --port 5173 --strictPort`。不要把 `--host` / `--port` 加在根目录 `npm run dev` 后面，npm 会吃掉这两个参数。`/` 转到 `/docs/`，别墅模型在 `/villa-3d/`。
-- 默认镜像的 Node 22 可以完成类型检查、测试和 `npm run build`。文档里的 Node 24 是本机习惯，仓库没有 `engines` 锁定。
-- `npm run check` 在时区正确时仍有两条与安装无关的既有断言失败：`door-model.test.ts`（`户型-20261017-233620.json` 门实体）和 `window-height.test.ts`（西侧楼梯背窗窗台 900 与 450）。类型检查会通过。
+- **单位**：长度 mm（整数）；面积 ㎡；Three.js 用米（`mmRoot` scale 0.001）。
+- **坐标（三开间惯用）**：X 东、Y 上、Z 南。用户「左／右」＝站在北侧面对房子（画面左＝东）。门扇「往左／往右」＝站在门外看叠靠侧。
+- **闪动**：相邻可见面不得共面。优先几何错开／合并；再用 `finishLayer`。禁止用墙厚级端头内收躲闪（会露基层色）。
+- **范围**：仅 PC 桌面；默认不做移动端适配与验收。
+- **验证**：优先内置浏览器，不干扰用户 Chrome。按变更跑 `check`／构建；用户要求跳过则交付写明未验证。检查通过≠结构／审批／法定日照通过。
+- **协作**：UTF-8、两空格、页面中文；提交 `feat:`／`fix:`／`docs:`＋中文摘要。保留用户已有改动；未要求则不提交／推送／清 `.DS_Store`。

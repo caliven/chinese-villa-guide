@@ -1,0 +1,323 @@
+@import "../../../packages/loading.css";
+
+/* 宿主顶栏对齐实景／双排既有绿系顶栏，避免两套视觉语言。 */
+:root {
+  --villa-ink: #202e27;
+  --villa-muted: #667168;
+  --villa-line: #dddeda;
+  --villa-surface: #f5f4ef;
+  --villa-accent: #365a48;
+  --villa-chrome: #fffdf9;
+  /* 与插件内 --app-header-height 隔离，避免 shell-embed 把宿主顶栏压成 0 */
+  --villa-host-chrome-height: 58px;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--villa-ink);
+  background: var(--villa-surface);
+}
+
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+
+.villa-app {
+  display: grid;
+  grid-template-rows: var(--villa-host-chrome-height) 1fr;
+  height: 100%;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+.villa-app-mount {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  background: var(--villa-surface);
+}
+
+.villa-product-chrome {
+  /* 与插件 body.plan-designer 的 font 简写隔离，避免「别墅设计」中间点随页签换字体变宽 */
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: var(--villa-host-chrome-height);
+  padding: 0 20px;
+  background: var(--villa-chrome);
+  border-bottom: 1px solid var(--villa-line);
+  z-index: 5;
+}
+
+.villa-product-brand {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  color: var(--villa-ink);
+}
+
+.villa-scheme-switch,
+.villa-scheme-label {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--villa-muted);
+  white-space: nowrap;
+}
+
+/*
+ * 插件全局有 select { width:100% }（给侧栏表单用），会污染顶栏方案下拉：
+ * 百分比相对 shrink-to-fit 的 label 解析不稳定，切 focused-view 页签时左侧宽度会闪。
+ * 这里钉死宽度，压过插件规则。
+ */
+.villa-scheme-switch select {
+  box-sizing: border-box;
+  width: 120px;
+  min-width: 120px;
+  max-width: 120px;
+  min-height: 0;
+  height: 32px;
+  margin-left: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--villa-line);
+  border-radius: 6px;
+  background: var(--villa-surface);
+  color: var(--villa-accent);
+  font: inherit;
+}
+
+.villa-product-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  align-items: stretch;
+  gap: 26px;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+}
+
+.villa-product-tabs button {
+  border: 0;
+  background: transparent;
+  position: relative;
+  padding: 0 2px;
+  color: var(--villa-muted);
+  cursor: pointer;
+  /* 压过插件全局 button { color: inherit }／button:disabled */
+  opacity: 1;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.villa-product-chrome button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.villa-product-chrome svg {
+  display: inline-block;
+  width: auto;
+  height: auto;
+}
+
+.villa-product-tabs button.active,
+.villa-product-tabs button[aria-pressed="true"] {
+  color: var(--villa-accent);
+}
+
+.villa-product-tabs button.active::after,
+.villa-product-tabs button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--villa-accent);
+}
+
+.villa-dimensions-trigger {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: #5d695f;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.villa-dimensions-trigger:hover {
+  color: var(--villa-accent);
+}
+
+.villa-stub-pane {
+  overflow: auto;
+  padding: 24px;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.villa-dimensions-drawer {
+  position: fixed;
+  top: calc(var(--villa-host-chrome-height) + 8px);
+  right: 16px;
+  width: min(820px, calc(100vw - 32px));
+  max-height: calc(100vh - var(--villa-host-chrome-height) - 24px);
+  overflow: auto;
+  background: var(--villa-chrome);
+  border: 1px solid var(--villa-line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px #202e2722;
+  z-index: 40;
+  padding: 0;
+}
+
+.villa-dimensions-drawer[hidden] { display: none !important; }
+
+.villa-dimensions-drawer > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--villa-line);
+}
+
+/* 停靠了插件完整尺寸面板时，隐藏外壳标题，避免双重标题 */
+.villa-dimensions-drawer:has(#params-float) > header {
+  display: none;
+}
+
+.villa-dimensions-drawer h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.villa-dimensions-body {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--villa-muted);
+  padding: 0;
+}
+
+.villa-dimensions-body .params-float--docked {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  max-height: none !important;
+  pointer-events: auto !important;
+}
+
+.villa-dimensions-body .params-float--docked .params-float-card {
+  border: 0;
+  border-radius: 0 0 10px 10px;
+  box-shadow: none;
+  max-height: calc(100vh - var(--villa-host-chrome-height) - 40px);
+}
+
+/* 宿主驱动页（preferHostPages / ?hostPages=1） */
+.villa-host-pages {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  position: relative;
+}
+
+.villa-host-pages .villa-host-model,
+.villa-host-pages .villa-host-floor {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.villa-host-pages .villa-host-model .workspace,
+.villa-host-pages .villa-host-floor.workspace {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  height: 100%;
+  min-height: 0;
+}
+
+.villa-host-pages .stage {
+  position: relative;
+  min-height: 0;
+  background: #d9e4ef;
+}
+
+.villa-host-pages #viewport,
+.villa-host-pages #viewport canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.villa-host-pages .villa-host-plan-svg {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: #f7f4ec;
+}
+
+.villa-host-pages .villa-host-plan-svg svg {
+  width: 100%;
+  height: auto;
+  min-height: 100%;
+}
+
+.villa-host-toast {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(32, 46, 39, 0.92);
+  color: #fff;
+  font-size: 13px;
+}
+
+.villa-host-originals {
+  flex: 1;
+  min-height: 0;
+}
+
+.villa-host-originals iframe,
+.villa-host-real iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.villa-host-native,
+.villa-host-legacy {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.villa-host-legacy {
+  position: relative;
+}
+
+.villa-host-real {
+  flex: 1;
+  min-height: 0;
+}

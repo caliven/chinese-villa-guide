@@ -1,6 +1,8 @@
 # 双排别墅外观对齐 villa-3d（本地精简副本）
 
 日期：2026-12-10  
+> **路径迁址（2026-12）：** 文中 `duplex-villa-3d-src/` → `apps/villa-5bay/`，`villa-3d-src/` → `apps/villa-3bay/3bay-villa/`。下文保留当时路径，便于对照该次实现记录。
+
 范围：仅 `duplex-villa-3d-src/`  
 约束：**不修改** `villa-3d-src/`；不建立跨项目 import；不改五开间联建平面、场地拓扑与尺寸默认语义（出檐 780 / 官帽抬高 1050 可保留）
 

@@ -1,0 +1,10 @@
+{
+  "name": "@chinese-villa/plan-editor",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./plan-designer.css": "./src/plan-designer.css",
+    "./*": "./src/*"
+  }
+}

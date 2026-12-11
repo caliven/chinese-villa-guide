@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@villa-shell": ["../packages/villa-shell/src/index.ts"]
+    }
+  },
+  "include": [
+    "src",
+    "../packages/villa-shell/src",
+    "..stub-demo",
+    "../villa-3bay",
+    "../villa-5bay"
+  ]
+}

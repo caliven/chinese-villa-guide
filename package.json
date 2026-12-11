@@ -1,14 +1,20 @@
 {
   "name": "chinese-villa-guide",
   "private": true,
-  "description": "安化自建房资料仓：文档、实景别墅、日照与原始资料。开发服务按仓库根路径提供各子项目。",
+  "description": "别墅设计资料仓：文档、三开间／五开间别墅、日照与原始资料。日常入口统一壳 5190；5173／5183 仅兼容调试。",
   "scripts": {
-    "dev": "npm run dev --prefix villa-3d-src",
-    "build": "npm run build --prefix villa-3d-src && npm run build --prefix villa-real-scene-src",
-    "check": "npm run check --prefix villa-3d-src",
-    "dev:villa": "npm run dev --prefix villa-3d-src",
-    "dev:real-scene": "npm run dev --prefix villa-real-scene-src",
-    "dev:duplex": "npm run dev --prefix duplex-villa-3d-src",
-    "build:duplex": "npm run build --prefix duplex-villa-3d-src"
+    "dev": "npm run dev:app",
+    "build": "npm run build --prefix apps/villa-3bay/3bay-villa && npm run build --prefix apps/villa-3bay/3bay-real-scene && npm run build:5bay && npm run build:app",
+    "check": "npm run check --prefix apps/villa-3bay/3bay-villa && npm run check:shell",
+    "dev:app": "npm run dev --prefix apps/villa-app",
+    "build:app": "npm run build --prefix apps/villa-app",
+    "dev:villa": "npm run dev --prefix apps/villa-3bay/3bay-villa",
+    "dev:3bay": "npm run dev --prefix apps/villa-3bay/3bay-villa",
+    "dev:real-scene": "npm run dev --prefix apps/villa-3bay/3bay-real-scene",
+    "dev:duplex": "npm run dev --prefix apps/villa-5bay",
+    "dev:5bay": "npm run dev --prefix apps/villa-5bay",
+    "build:duplex": "npm run build --prefix apps/villa-5bay",
+    "build:5bay": "npm run build --prefix apps/villa-5bay",
+    "check:shell": "node --experimental-strip-types --test packages/villa-shell/src/capabilities.test.mjs packages/villa-shell/src/site-shell.test.mjs packages/villa-shell/src/three-viewer-shell.test.mjs packages/plan-editor/src/selection-chrome.test.mjs packages/villa-shell/src/asset-base.test.mjs"
   }
 }

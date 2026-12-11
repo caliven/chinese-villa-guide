@@ -1,0 +1,22 @@
+/* 共用场地页壳：视角条／场景工具。挂在宿主或插件工作区内，勿写 body 全局。 */
+
+.villa-site-workspace,
+.workspace {
+  /* 占位：具体布局仍由各实现包 workspace 规则承担；类名供壳层识别 */
+}
+
+.villa-site-camera-bar.camera-bar,
+.camera-bar.villa-site-camera-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.villa-site-scene-tools.scene-tools,
+.scene-tools.villa-site-scene-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+}
